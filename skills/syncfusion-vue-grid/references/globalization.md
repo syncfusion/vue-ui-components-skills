@@ -114,7 +114,34 @@ const toolbar = ['Add', 'Edit', 'Delete', 'Update', 'Cancel'];
     <button @click="changeFrLocale">Change to FR Locale</button>
     <button @click="changeEnLocale">Change to EN Locale</button>
     
-    <ejs-grid :dataSou
+    <ejs-grid :dataSource="data" height="220px">
+      <e-columns>
+        <e-column field="OrderID" headerText="Order ID" textAlign="Right" width="90"></e-column>
+        <e-column field="CustomerID" headerText="Customer ID" width="100"></e-column>
+        <e-column field="Freight" headerText="Freight" format="C2" width="90"></e-column>
+      </e-columns>
+    </ejs-grid>
+  </div>
+</template>
+
+<script setup>
+import { setCulture, setCurrencyCode, L10n } from '@syncfusion/ej2-base';
+import frFRLocalization from './locale-fr.json';
+
+L10n.load(frFRLocalization);
+
+const changeFrLocale = () => {
+  setCulture('fr-FR');  // Change Grid culture to French
+  setCurrencyCode('EUR');  // Change currency code for French
+};
+
+const changeEnLocale = () => {
+  setCulture('en-US');  // Change Grid culture to English
+  setCurrencyCode('USD');  // Change currency code for English
+};
+</script>
+```
+
 
 ## Internationalization
 
@@ -170,31 +197,56 @@ const formatOptions = {
   minimumSignificantDigits: 1,
   maximumSignificantDigits: 3
 };
-```rce="data" height="220px">
-      <e-columns>
-        <e-column field="OrderID" headerText="Order ID" textAlign="Right" width="90"></e-column>
-        <e-column field="CustomerID" headerText="Customer ID" width="100"></e-column>
-        <e-column field="Freight" headerText="Freight" format="C2" width="90"></e-column>
-      </e-columns>
-    </ejs-grid>
-  </div>
+```
+
+### Notes from the docs
+- The default `locale` is `en-US`. Set `locale` to use another culture.
+- `L10n.load` comes from `@syncfusion/ej2-base`. Load the translation object before the grid renders.
+- To switch culture at run time: load CLDR data with `loadCldr`, then call `setCulture` and `setCurrencyCode`.
+- `columns.format` accepts a string or a number format options object.
+- Modules to inject (as in the docs samples): `Page`, `Group`, `Edit`, `Toolbar`, `Sort`, `Reorder`, `ColumnMenu`, `ColumnChooser`, depending on features used.
+- Options API: call `L10n.load` and `setCulture` at module level, put `provide: { grid: [...] }` in the component, and register `ejs-grid`, `e-columns`, `e-column` in `components`. Use `this.$refs.grid.ej2Instances` instead of `grid.value.ej2Instances`.
+
+### Locale Keys (grouped)
+Override any key under `grid` in the translation object.
+
+| Group | Example keys (default text) |
+|---|---|
+| Data Rendering | EmptyRecord (No records to display), EmptyDataSourceError |
+| Columns | True, False, ColumnHeader, TemplateCell, ClipBoard, CheckBoxLabel |
+| ColumnChooser | Columnchooser (Columns), ChooseColumns (Choose Column), ColumnChooserDialogARIA |
+| Editing | Add, Edit, Cancel, Update, Delete, Save, EditOperationAlert, DeleteOperationAlert, SaveButton, OKButton, CancelButton, EditFormTitle (Details of), AddFormTitle (Add New Record), BatchSaveConfirm, BatchSaveLostChanges, ConfirmDelete, CancelEdit, DialogEditARIA, CommandColumnAria, DialogEdit |
+| Grouping | GroupDropArea, UnGroup, GroupDisable, Item, Items, UnGroupButton, GroupDescription, GroupButton, UnGroupAria, GroupSeperator, UnGroupIcon, GroupedSortIcon, GroupedDrag, GroupCaption, Expanded, Collapsed |
+| Filtering | InvalidFilterMessage, FilterbarTitle, Matchs, FilterButton, ClearButton, StartsWith, EndsWith, Contains, Equal, NotEqual, LessThan, LessThanOrEqual, GreaterThan, GreaterThanOrEqual, ChooseDate, EnterValue, SelectAll, Blanks, FilterTrue, FilterFalse, NoResult, ClearFilter, NumberFilter, TextFilter, DateFilter, DateTimeFilter, MatchCase, Between, CustomFilter, CustomFilterPlaceHolder, CustomFilterDatePlaceHolder, AND, OR, ShowRowsWhere, NotStartsWith, Like, NotEndsWith, NotContains, IsNull, NotNull, IsEmpty, IsNotEmpty, AddCurrentSelection, FilterMenuDialogARIA, ExcelFilterDialogARIA, CustomFilterDialogARIA, SortAtoZ, SortZtoA, SortByOldest, SortByNewest, SortSmallestToLargest, SortLargestToSmallest, FilterDescription |
+| Searching | Search, SearchColumns, Clear |
+| Sorting | Sort, SortDescription |
+| Toolbar | Print, Pdfexport, Excelexport, Csvexport |
+| ColumnMenu | FilterMenu, AutoFitAll, AutoFit, ColumnMenuDialogARIA, ColumnMenuDescription |
+| ContextMenu | Copy, Group, Ungroup, autoFitAll, autoFit, Export, FirstPage, LastPage, PreviousPage, NextPage, SortAscending, SortDescending, EditRecord, DeleteRecord |
+| Pager | currentPageInfo ({0} of {1} pages), totalItemsInfo ({0} items), totalItemInfo, firstPageTooltip, lastPageTooltip, nextPageTooltip, previousPageTooltip, nextPagerTooltip, previousPagerTooltip, pagerDropDown, pagerAllDropDown, All, Container, Information, ExternalMsg, Page, Of, Pages |
+
+### Toggle RTL at run time
+Set `enableRtl` on the grid instance, for example from a Switch `change` event.
+
+```vue
+<template>
+  <ejs-switch :change="onSwitchChange"></ejs-switch>
+  <ejs-grid ref="grid" :dataSource="data" :enableRtl="true" locale="ar-AE" :allowPaging="true">
+    <e-columns>
+      <e-column field="OrderID" headerText="Order ID" width="90"></e-column>
+    </e-columns>
+  </ejs-grid>
 </template>
 
 <script setup>
-import { setCulture, setCurrencyCode, L10n } from '@syncfusion/ej2-base';
-import frFRLocalization from './locale-fr.json';
-
-L10n.load(frFRLocalization);
-
-const changeFrLocale = () => {
-  setCulture('fr-FR');  // Change Grid culture to French
-  setCurrencyCode('EUR');  // Change currency code for French
+import { ref, provide } from 'vue';
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, Page } from '@syncfusion/ej2-vue-grids';
+import { SwitchComponent as EjsSwitch } from '@syncfusion/ej2-vue-buttons';
+const grid = ref(null);
+const onSwitchChange = (args) => {
+  grid.value.ej2Instances.enableRtl = !args.checked;
 };
-
-const changeEnLocale = () => {
-  setCulture('en-US');  // Change Grid culture to English
-  setCurrencyCode('USD');  // Change currency code for English
-};
+provide('grid', [Page]);
 </script>
 ```
 

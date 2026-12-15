@@ -3,615 +3,510 @@
 ## Table of Contents
 - [When to Use](#when-to-use)
 - [Basic Scrolling](#basic-scrolling)
-- [Virtual Scrolling](#virtual-scrolling)
-- [Infinite Scrolling](#infinite-scrolling)
-- [Column Virtualization](#column-virtualization)
+- [Responsive Size with Parent Container](#responsive-size-with-parent-container)
 - [Sticky Headers](#sticky-headers)
-- [Scrollbar Customization](#scrollbar-customization)
-- [Performance Tuning](#performance-tuning)
-- [Advanced Scrolling](#advanced-scrolling)
+- [Scroll to Selected Row](#scroll-to-selected-row)
+- [Hide Empty Placeholder of Scrollbar](#hide-empty-placeholder-of-scrollbar)
+- [Render Scrollbar in Both Top and Bottom](#render-scrollbar-in-both-top-and-bottom)
+- [Virtual Scrolling](#virtual-scrolling)
+- [Virtual Scrolling Limitations](#virtual-scrolling-limitations)
+- [Column Virtualization](#column-virtualization)
+- [Column Virtualization Requirements](#column-virtualization-requirements)
+- [Column Virtualization Limitations](#column-virtualization-limitations)
+- [Combining Row and Column Virtualization](#combining-row-and-column-virtualization)
+- [Browser Height Limitation](#browser-height-limitation)
+- [Infinite Scrolling](#infinite-scrolling)
+- [Number of Blocks Loaded During Initial Load](#number-of-blocks-loaded-during-initial-load)
+- [Use Cache Mode to Store Previously Loaded Data](#use-cache-mode-to-store-previously-loaded-data)
+- [Infinite Scrolling with Unknown Record Count](#infinite-scrolling-with-unknown-record-count)
+- [Infinite Scrolling Limitations](#infinite-scrolling-limitations)
+- [Managing DOM Memory](#managing-dom-memory)
+- [Optimize for Large Datasets](#optimize-for-large-datasets)
+- [Related References](#related-references)
+- [Options API Difference](#options-api-difference)
 
 ## When to Use
 
-Use scrolling optimization techniques to handle large datasets efficiently. Virtual scrolling and infinite scrolling improve grid performance by rendering only visible rows, reducing memory usage and improving responsiveness. Use sticky headers to keep column headers visible while scrolling, and column virtualization to display numerous columns without lag.
+Use scrolling settings to fit the grid in a fixed area, keep headers visible, and handle large data. Virtual and infinite scrolling load rows on demand. For DOM pooling details see [dom-virtualization.md](dom-virtualization.md).
 
 ## Basic Scrolling
 
-Grid supports vertical and horizontal scrolling by default. When content exceeds the grid dimensions, scrollbars appear automatically:
+Scrollbars appear on their own:
+- Vertical scrollbar: total row height is more than the grid `height`.
+- Horizontal scrollbar: sum of column widths is more than the grid `width`.
+
+`height` and `width` default to `auto`. Use pixel numbers or strings.
 
 ```vue
 <template>
-  <ejs-grid :dataSource="data" height="400px" width="800px">
+  <ejs-grid :dataSource="data" height="315" width="500">
     <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100" textAlign="Right"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
+      <e-column field="OrderID" headerText="Order ID" textAlign="Right" width="120"></e-column>
+      <e-column field="CustomerID" headerText="Customer ID" width="150"></e-column>
       <e-column field="ShipCity" headerText="Ship City" width="150"></e-column>
-      <e-column field="ShipName" headerText="Ship Name" width="150"></e-column>
+      <e-column field="ShipCountry" headerText="Ship Country" width="150"></e-column>
+    </e-columns>
+  </ejs-grid>
+</template>
+
+<script setup>
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns } from "@syncfusion/ej2-vue-grids";
+import { data } from "./datasource.js";
+</script>
+```
+
+## Responsive Size with Parent Container
+
+Set `height="100%"` and `width="100%"`. The parent element must have an explicit height, or `100%` height does not work.
+
+```vue
+<div style="height:500px;width:600px">
+  <ejs-grid :dataSource="data" height="100%" width="100%">
+    <!-- columns -->
+  </ejs-grid>
+</div>
+```
+
+## Sticky Headers
+
+Set `enableStickyHeader` to `true`. The column headers stay fixed while the grid's parent element scrolls. The parent needs a fixed height.
+
+```vue
+<template>
+  <div style="height:350px;">
+    <ejs-grid ref="grid" :dataSource="data" :enableStickyHeader="true">
+      <!-- columns -->
+    </ejs-grid>
+  </div>
+</template>
+
+<script setup>
+import { ref } from "vue";
+import { GridComponent as EjsGrid } from "@syncfusion/ej2-vue-grids";
+
+const grid = ref(null);
+</script>
+```
+
+Turn it on or off at run time:
+
+```javascript
+grid.value.ej2Instances.enableStickyHeader = args.checked;
+```
+
+## Scroll to Selected Row
+
+Use the `rowSelected` event to move the content scroller to the selected row.
+
+```vue
+<template>
+  <ejs-grid ref="grid" :dataSource="data" height="315" width="100%" :rowSelected="rowSelected">
+    <!-- columns -->
+  </ejs-grid>
+</template>
+
+<script setup>
+import { ref } from "vue";
+import { GridComponent as EjsGrid } from "@syncfusion/ej2-vue-grids";
+import { data } from "./datasource.js";
+
+const grid = ref(null);
+
+const rowSelected = () => {
+  const g = grid.value.ej2Instances;
+  const index = g.getSelectedRowIndexes()[0];
+  const rowHeight = g.getRows()[index].scrollHeight;
+  g.getContent().children[0].scrollTop = rowHeight * index;
+};
+
+// Select a row by index from outside the grid
+const selectByIndex = (i) => grid.value.ej2Instances.selectionModule.selectRow(parseInt(i, 10));
+</script>
+```
+
+## Hide Empty Placeholder of Scrollbar
+
+Call `hideScroll` inside `dataBound`. The grid then hides the scrollbar when the content does not overflow.
+
+```vue
+<template>
+  <ejs-grid ref="grid" :dataSource="data" height="312px" :dataBound="dataBound">
+    <!-- columns -->
+  </ejs-grid>
+</template>
+
+<script setup>
+import { ref } from "vue";
+
+const grid = ref(null);
+const dataBound = () => grid.value.ej2Instances.hideScroll();
+</script>
+```
+
+## Render Scrollbar in Both Top and Bottom
+
+Steps from the docs:
+1. Add `<div id="scroller">` above the grid. Style it `width: 100%; overflow-x: auto`.
+2. In the `created` event, move the scroller `div` above the grid content.
+3. Link the `onscroll` events of the scroller and the grid content.
+4. Use `setScroller()` to match the scroller width to the grid. Run it again on window resize.
+
+```vue
+<template>
+  <div id="scroller" style="width: 100%; overflow-x: auto"></div>
+  <ejs-grid ref="grid" :dataSource="data" height="315" width="500" :created="created">
+    <!-- many columns with pixel widths -->
+  </ejs-grid>
+</template>
+
+<script setup>
+import { ref } from "vue";
+
+const grid = ref(null);
+
+const created = () => {
+  const scroller = document.getElementById("scroller");
+  const content = grid.value.ej2Instances.getContent().firstElementChild;
+  const contentTable = grid.value.ej2Instances.getContentTable();
+  grid.value.ej2Instances.element.insertBefore(scroller, content.parentElement);
+
+  scroller.onscroll = () => (content.scrollLeft = scroller.scrollLeft);
+  content.onscroll = () => (scroller.scrollLeft = content.scrollLeft);
+
+  const setScroller = () => {
+    scroller.innerHTML = `<div style="width: ${contentTable.offsetWidth}px; height: 18px;"></div>`;
+    scroller.style.height = content.scrollWidth <= content.clientWidth ? "0px" : "18px";
+  };
+  setScroller();
+  window.onresize = setScroller;
+};
+</script>
+```
+
+## Virtual Scrolling
+
+Row virtualization loads and renders only the rows in the viewport. It works like an alternative to paging: data loads while the user scrolls vertically. Loaded data is cached and reused.
+
+**Required module:** `VirtualScroll`.
+
+| Setting | Notes |
+| --- | --- |
+| `enableVirtualization` | Set to `true`. |
+| `height` | Required. Use a static height on the grid or its parent. |
+| `pageSettings.pageSize` | Optional. Sets the number of rows fetched per request. If not set, the content height decides the number of visible records. |
+
+```vue
+<template>
+  <ejs-grid :dataSource="data" height="300" :enableVirtualization="true" :pageSettings="pageSettings"
+    :editSettings="editSettings" :toolbar="toolbar">
+    <e-columns>
+      <e-column field="TaskID" headerText="Task ID" textAlign="Right" width="100" :isPrimaryKey="true" :validationRules="rules"></e-column>
+      <e-column field="Engineer" width="100"></e-column>
+      <e-column field="Status" width="140" editType="dropdownedit"></e-column>
     </e-columns>
   </ejs-grid>
 </template>
 
 <script setup>
 import { provide } from "vue";
-import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns } from "@syncfusion/ej2-vue-grids";
-import { data } from "./datasource.js";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, VirtualScroll, Toolbar, Edit } from "@syncfusion/ej2-vue-grids";
 
-provide("grid", []);
+const pageSettings = { pageSize: 50 };
+const editSettings = { allowEditing: true, allowAdding: true, allowDeleting: true };
+const toolbar = ["Add", "Edit", "Delete", "Update", "Cancel"];
+const rules = { required: true };
+
+provide("grid", [VirtualScroll, Toolbar, Edit]);
 </script>
 ```
 
----
+## Virtual Scrolling Limitations
 
-## Virtual Scrolling
+- Not compatible with batch editing, detail template, row template, row spanning, autofill, hierarchy grid, or paging.
+- Copy-paste and drag-and-drop work only on rows in the viewport.
+- Cell selection is not supported.
+- Rows with different heights (for example, a template column whose height varies per row) are not supported.
+- Group expand and collapse state is not kept for remote data.
+- The record count is limited by the browser's element height limit (see [Browser Height Limitation](#browser-height-limitation)).
+- Row height is `row height × total records`. Features that change row height, such as text wrap, are not supported. To use a taller row, give every row the same height:
 
-Virtual scrolling renders only visible rows, dramatically improving performance with large datasets. Rows are dynamically rendered as the user scrolls:
-
-```vue
-<template>
-  <ejs-grid :dataSource="largeData" :enableVirtualization="true" height="400px">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100" textAlign="Right"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="ShipCity" headerText="Ship City" width="150"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
+```css
+.e-grid .e-row {
+  height: 2em;
+}
 ```
 
-### Disable Virtual Scrolling for Specific Scenarios
-
-```vue
-const gridSettings = {
-  enableVirtualization: false  // When dataset is small (<500 rows)
-};
-```
-
-### Browser Height Limitation Solutions
-
-Virtual scrolling row height calculation is important for proper rendering. When using specific browser heights, certain solutions ensure correct scrolling:
-
-**Solution 1: Calculate Row Height Based on Content**
-
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data" 
-    :enableVirtualization="true"
-    :rowHeight="rowHeightValue"
-    height="400px">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-// Set row height explicitly (default: 36px for normal rows, 54px for grouped)
-const rowHeightValue = 36;  // Ensure consistent height
-</script>
-```
-
-**Solution 2: Use Browser Height Detection**
-
-```vue
-const detectBrowserHeight = () => {
-  const windowHeight = window.innerHeight;
-  const gridElement = document.getElementById('grid');
-  gridElement.style.height = (windowHeight - 100) + 'px';  // Subtract header
-};
-
-onMounted(() => {
-  detectBrowserHeight();
-  window.addEventListener('resize', detectBrowserHeight);
-});
-```
-
-**Solution 3: Replace Virtual Scrolling with Paging**
-
-For browsers with height limitations, paging provides better UX than virtual scrolling:
-
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :allowPaging="true"
-    :pageSettings="pageSettings"
-    height="400px">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-const pageSettings = { pageSize: 50 };  // More control than virtual scrolling
-</script>
-```
-
-### Virtual Scrolling Limitations
-
-- **Grouped rows:** Virtualization works but with reduced performance
-- **Batch editing:** Not fully compatible; use single-row editing instead
-- **Row/Column spanning:** Not supported with virtualization
-- **Frozen columns:** May have layout issues with virtual scrolling
-- **Browser compatibility:** IE 11 has limited support
-
----
+- Aggregates and group totals use only the rows in the current view. For totals over all records, use group with paging.
 
 ## Column Virtualization
 
-Render only visible columns to improve horizontal scrolling performance with many columns:
+Column virtualization renders only the columns in the viewport. It lets the user scroll horizontally to reach other columns. Set `enableColumnVirtualization` to `true` and inject `VirtualScroll`.
 
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="data" 
-    :enableColumnVirtualization="true"
-    height="400px"
-    width="800px">
+  <ejs-grid :dataSource="data" height="300" :enableColumnVirtualization="true">
     <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="100"></e-column>
-      <e-column field="EmployeeID" headerText="Employee ID" width="100"></e-column>
-      <!-- Many more columns... -->
-      <e-column field="Column50" headerText="Column 50" width="100"></e-column>
+      <e-column field="SNo" headerText="S.No" width="140" :isPrimaryKey="true"></e-column>
+      <e-column field="FIELD1" headerText="Player Name" width="140"></e-column>
+      <!-- more columns, each with a pixel width -->
     </e-columns>
   </ejs-grid>
 </template>
+
+<script setup>
+import { provide } from "vue";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, VirtualScroll } from "@syncfusion/ej2-vue-grids";
+
+provide("grid", [VirtualScroll]);
+</script>
 ```
 
-### Column Virtualization Requirements
+## Column Virtualization Requirements
 
-- **Column width:** All columns must have a defined width (not auto)
-- **Minimum width:** Width should be at least 100px per column
-- **Height:** Container must have explicit height
+- Set a `width` on every column. If you omit it, the grid uses `200px`.
+- Use pixel widths. Percentages are not accepted.
 
-### Column Virtualization Performance Tips
+## Column Virtualization Limitations
 
-```vue
-const settings = {
-  enableColumnVirtualization: true,
-  enableVirtualization: true,  // Enable row virtualization too
-  scrollSettings: { mode: "Virtual" }
-};
-```
+- Selection of columns that scroll out of view is lost. Only the selection inside the viewport is kept.
+- Cell selection is not supported.
+- Works within the viewport: column resizing, column reordering, auto-fit, print, clipboard, and the column menu AutofitAll.
+- Not compatible with grouping, column spanning, batch editing, stacked headers, row template, detail template, hierarchy grid, autofill, or paging.
 
-### Combining Row and Column Virtualization
+## Combining Row and Column Virtualization
+
+Enable both `enableVirtualization` and `enableColumnVirtualization`. The grid then loads only the rows and columns in the viewport. Both settings must follow the requirements and limitations above.
 
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="massiveData"
-    :enableVirtualization="true"
-    :enableColumnVirtualization="true"
-    height="600px"
-    width="1000px">
-    <!-- Define many columns with fixed widths -->
+  <ejs-grid :dataSource="data" height="300" :enableVirtualization="true" :enableColumnVirtualization="true">
+    <!-- columns with pixel widths -->
   </ejs-grid>
 </template>
 ```
 
-**Benefits:** Handle 1000+ rows × 50+ columns efficiently
+## Browser Height Limitation
 
----
+With virtual scrolling, the scroller height is `total records × rowHeight`. Browsers cap the height of an element, so rows past that cap cannot be scrolled. The cap is set by the browser, not the grid. For example, with a row height of 30px and 1,000,000 records, the scroller is 30,000,000px tall. One browser's cap is about 22,369,600px, so the rows past the cap cannot be reached.
+
+The docs offer three solutions.
+
+**Solution 1: Load the data in sets with external buttons.** Load a set of records (for example, 0.5 million) at a time. Add **Load Next Set** and **Load Previous Set** buttons. Each button changes a `pageSet` value and re-renders the grid. The docs use these steps:
+1. Extend `UrlAdaptor` and override `processQuery`. Shift the `pageIndex` of the paging query by the current set, so server operations use all records.
+2. In `beforeDataBound`, store the total count and set `args.count` to the size of the current set:
+
+```javascript
+beforeDataBound(args) {
+  totalRecords = args.count;
+  const remaining = args.count - ((pageSet - 1) * maxRecordsPerPageSet);
+  args.count = remaining > maxRecordsPerPageSet ? maxRecordsPerPageSet : remaining;
+}
+```
+
+Sorting and filtering still run on all records, not only the current set.
+
+**Solution 2: Lower the row height.** A smaller `rowHeight` fits more rows in the scroller. If the cap is still reached, use Solution 1 or paging.
+
+```vue
+<ejs-grid :dataSource="data" height="300" :enableVirtualization="true" :rowHeight="30"></ejs-grid>
+```
+
+**Solution 3: Use paging instead of virtual scrolling.** Paging also loads data on demand. It works with grouping, editing, and other features, and it has no browser height limit.
 
 ## Infinite Scrolling
 
-Load data on-demand as users scroll to the bottom. Ideal for continuous data streams and large result sets:
+Infinite scrolling loads one block of data each time the scrollbar reaches the end. A **block** is `pageSettings.pageSize`. If `pageSize` is not set, the grid calculates it from the viewport height and row height.
+
+**Required module:** `InfiniteScroll` (the docs also inject `Page`).
+
+| Setting | Notes |
+| --- | --- |
+| `enableInfiniteScrolling` | Set to `true`. |
+| `height` | Required. |
+| `pageSettings.pageSize` | Block size. |
+
+The grid does not send a new request when the user revisits a page. A grid with a hierarchy grid or detail template and no `height` uses `300px`, but `height` is required for those features.
 
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="dataManager"
-    :allowPaging="true"
-    :pageSettings="pageSettings"
-    :pageLoad="pageLoad"
-    height="400px">
+  <ejs-grid :dataSource="gridData" height="300" :enableInfiniteScrolling="true" :pageSettings="options">
     <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100" textAlign="Right"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
+      <e-column field="TaskID" headerText="Task ID" textAlign="Right" width="70"></e-column>
+      <e-column field="Engineer" width="100"></e-column>
+      <e-column field="Designation" width="100"></e-column>
+      <e-column field="Estimation" textAlign="Right" width="100"></e-column>
+      <e-column field="Status" width="100"></e-column>
     </e-columns>
   </ejs-grid>
 </template>
 
 <script setup>
-import { DataManager, WebApiAdaptor } from "@syncfusion/ej2-data";
+import { provide } from "vue";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, InfiniteScroll, Page } from "@syncfusion/ej2-vue-grids";
+import { data as gridData } from "./datasource.js";
 
-const dataManager = new DataManager({
-  url: "url",
-  adaptor: new WebApiAdaptor(),
-  crossDomain: true
-});
+const options = { pageSize: 50 };
 
-const pageSettings = { pageSize: 20, mode: "Infinite" };
-
-const pageLoad = (args) => {
-  // Monitor when page load is triggered
-  console.log("Page loaded:", args.requestType);
-};
+provide("grid", [Page, InfiniteScroll]);
 </script>
 ```
 
-### Number of Blocks Loaded During Initial Load
+## Number of Blocks Loaded During Initial Load
 
-Control how many data blocks are loaded initially:
-
-```vue
-const pageSettings = { 
-  pageSize: 20,
-  mode: "Infinite"
-};
-
-const actionComplete = (args) => {
-  if (args.requestType === "paging") {
-    // Each page load is a "block"
-    // First scroll might load 2-3 blocks initially
-    console.log("Current pageIndex:", args.currentPage);
-  }
-};
-```
-
-### Efficient Data Caching and DOM Management
-
-#### Use Cache Mode to Store Previously Loaded Data
+`infiniteScrollSettings.initialBlocks` sets how many blocks load at the start. Each block is one page size. The default is `3`. More data loads later, based on the page size or the rows that fit the height.
 
 ```vue
-const actionBegin = (args) => {
-  if (args.requestType === "paging") {
-    // Enable client-side caching to avoid re-fetching
-    grid.value.ej2Instances.enableQueryString = true;
-  }
-};
-```
+<template>
+  <ejs-grid ref="grid" :dataSource="gridData" height="300" :enableInfiniteScrolling="true" :pageSettings="options">
+    <!-- columns -->
+  </ejs-grid>
+</template>
 
-#### Cache Mode Configuration
+<script setup>
+import { ref, provide } from "vue";
+import { GridComponent as EjsGrid, InfiniteScroll, Page } from "@syncfusion/ej2-vue-grids";
+import { data as gridData } from "./datasource.js";
 
-```vue
-const cacheSettings = {
-  type: "Cache"  // Cache mode: "Cache" or "ExcelFilter"
-};
-```
+const grid = ref(null);
+const options = { pageSize: 50 };
 
-#### Managing DOM Memory
-
-```vue
-const actionComplete = (args) => {
-  if (args.requestType === "paging" && args.currentPage > 10) {
-    // Remove old rendered rows when many pages loaded
-    const viewport = grid.value.ej2Instances.getContent();
-    const oldRows = viewport.querySelectorAll('tr:not([data-visible="true"])');
-    oldRows.forEach(row => row.remove());
-  }
-};
-```
-
-#### Toggle Infinite Scrolling On and Off
-
-```vue
-const toggleInfiniteScroll = () => {
-  if (grid.value.ej2Instances.pageSettings.mode === "Infinite") {
-    grid.value.ej2Instances.pageSettings = { pageSize: 20, mode: "Normal" };
-  } else {
-    grid.value.ej2Instances.pageSettings = { pageSize: 20, mode: "Infinite" };
-  }
+// Call from a DropDownList or other control
+const setInitialBlocks = (value) => {
+  grid.value.ej2Instances.infiniteScrollSettings.initialBlocks = parseInt(value, 10);
   grid.value.ej2Instances.refresh();
 };
-```
 
-### Rendering Checkbox List On-Demand for Infinite Lists
-
-For filtering/selection on infinite data:
-
-```vue
-const actionBegin = (args) => {
-  if (args.requestType === "filterChoiceRequest") {
-    // Load checkbox data lazily from server
-    args.filterModel.options.dataSource = new DataManager({
-      url: "url",
-      adaptor: new WebApiAdaptor()
-    });
-  }
-};
-```
-
-### Infinite Scrolling Limitations
-
-- **Element height:** Browser has maximum DOM element count (~100K elements)
-- **Batch editing:** Not compatible; use inline editing instead
-- **Row/Column spanning:** Not supported
-- **Grouped data:** Cannot group with infinite scrolling
-- **Sorting:** Re-sorts entire dataset (impacts performance)
-
----
-
-## Sticky Headers
-
-Keep column headers visible while scrolling vertically:
-
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :frozenRows="0"
-    :frozenColumns="0"
-    height="400px">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-```
-
-### Freeze Rows and Columns
-
-Keep header and first N rows/columns visible:
-
-```vue
-const frozenSettings = {
-  frozenRows: 2,      // Keep top 2 rows visible
-  frozenColumns: 1    // Keep first column visible
-};
-```
-
-### CSS Sticky Headers
-
-```css
-.e-grid .e-gridheader {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: white;
-}
-```
-
----
-
-## Scrollbar Customization
-
-### Hide Empty Placeholder of Scrollbar
-
-In cases where scrollbar isn't needed (all content visible):
-
-```vue
-const actionComplete = (args) => {
-  const scrollbar = document.querySelector('.e-grid .e-hsbar');
-  if (scrollbar && !scrollbar.classList.contains('e-hide')) {
-    scrollbar.classList.add('e-hide');
-  }
-};
-
-// Or use hideScroll method
-grid.value.ej2Instances.hideScroll();
-```
-
-### Render Scrollbar in Both Top and Bottom
-
-Display scrollbars at both top and bottom for easier navigation on very wide grids:
-
-```vue
-<template>
-  <div>
-    <!-- Top scrollbar -->
-    <div class="e-grid-top-scrollbar" @scroll="synchronizeScroll"></div>
-    
-    <!-- Grid with bottom scrollbar -->
-    <ejs-grid ref="grid" :dataSource="data" height="400px" width="1200px">
-      <e-columns>
-        <!-- Many columns -->
-      </e-columns>
-    </ejs-grid>
-  </div>
-</template>
-
-<script setup>
-const synchronizeScroll = (event) => {
-  const gridContent = grid.value.ej2Instances.getContent();
-  gridContent.scrollLeft = event.target.scrollLeft;
-};
+provide("grid", [Page, InfiniteScroll]);
 </script>
 ```
 
-### Customize Scrollbar Appearance
+## Use Cache Mode to Store Previously Loaded Data
 
-```css
-/* Scrollbar styling */
-.e-grid .e-hscroll::-webkit-scrollbar {
-  height: 12px;
-}
+Cache mode keeps loaded blocks in memory. When the user returns to a block, the grid reuses it and makes no new request.
 
-.e-grid .e-hscroll::-webkit-scrollbar-track {
-  background: #f1f1f1;
-}
-
-.e-grid .e-hscroll::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 6px;
-}
-
-.e-grid .e-hscroll::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
-```
-
----
-
-## Performance Tuning
-
-### Optimize for Large Datasets
+- `infiniteScrollSettings.enableCache`: set to `true` to turn cache mode on. Default `false`.
+- `infiniteScrollSettings.maxBlocks`: the number of blocks kept in the DOM. Default `3`. Extra blocks are removed from the DOM when the limit is passed.
 
 ```vue
-const optimizedSettings = {
-  enableVirtualization: true,           // Render visible rows only
-  enableColumnVirtualization: true,     // Render visible columns only
-  rowHeight: 36,                        // Set explicit row height
-  pageSettings: { pageSize: 50 }        // Reasonable page size
+<template>
+  <ejs-grid ref="grid" :dataSource="gridData" height="300" :enableInfiniteScrolling="true"
+    :pageSettings="options" :infiniteScrollSettings="infiniteScrollSettings">
+    <!-- columns -->
+  </ejs-grid>
+</template>
+
+<script setup>
+import { ref, provide } from "vue";
+import { GridComponent as EjsGrid, InfiniteScroll, Page } from "@syncfusion/ej2-vue-grids";
+import { data as gridData } from "./datasource.js";
+
+const grid = ref(null);
+const options = { pageSize: 50 };
+const infiniteScrollSettings = { enableCache: true, maxBlocks: 3 };
+
+// Turn cache mode on or off from a Switch change event
+const toggleCacheMode = (args) => {
+  grid.value.ej2Instances.infiniteScrollSettings.enableCache = args.checked;
+  grid.value.ej2Instances.refresh();
 };
+
+provide("grid", [Page, InfiniteScroll]);
+</script>
 ```
 
-### Lazy Load with Infinite Scrolling Integration
+Cache mode has these limits:
+- Cell selection is not kept.
+- Group records cannot be collapsed.
+
+## Infinite Scrolling with Unknown Record Count
+
+Infinite scrolling needs a total record count to know how many blocks to request. If the server does not return a total count, set `infiniteScrollSettings.enableCountLessMode` to `true`. The grid then keeps requesting blocks until no records are left.
 
 ```vue
-const dataManager = new DataManager({
-  url: "url",
-  adaptor: new WebApiAdaptor()
+<template>
+  <ejs-grid :dataSource="data" height="300" :enableInfiniteScrolling="true"
+    :pageSettings="pageSettings" :infiniteScrollSettings="infiniteScrollSettings">
+    <!-- columns -->
+  </ejs-grid>
+</template>
+
+<script setup>
+import { provide } from "vue";
+import { GridComponent as EjsGrid, InfiniteScroll } from "@syncfusion/ej2-vue-grids";
+import { DataManager, UrlAdaptor } from "@syncfusion/ej2-data";
+
+const data = new DataManager({
+  url: "your-service-url",
+  adaptor: new UrlAdaptor()
 });
+const pageSettings = { pageSize: 50 };
+const infiniteScrollSettings = { enableCountLessMode: true };
 
-const actionBegin = (args) => {
-  if (args.requestType === "paging") {
-    console.log("Loading page", args.currentPage);
-    // Server handles pagination automatically
-  }
-};
+provide("grid", [InfiniteScroll]);
+</script>
 ```
 
-### Monitor Scrolling Performance
+## Infinite Scrolling Limitations
 
-```vue
-const actionComplete = (args) => {
-  if (args.requestType === "paging" || args.requestType === "virtualscroll") {
-    const renderTime = performance.now() - args.startTime;
-    console.log("Render time:", renderTime, "ms");
-    
-    if (renderTime > 1000) {
-      console.warn("Slow scroll performance detected");
-    }
-  }
-};
-```
+- The record count is limited by the browser's element height limit.
+- A static height is required on the grid or its parent.
+- Batch editing, normal editing, row spanning, column spanning, row template, row virtual scrolling, autofill, and paging are not compatible.
+- Programmatic selection with `selectRows` and `selectRow` is not supported.
+- Copy-paste and drag-and-drop work only on rows in the viewport.
+- Aggregates and group totals use only the rows in the current view. For totals over all records, use group with paging.
 
----
+## Managing DOM Memory
 
-## Advanced Scrolling
+With DOM virtualization, the grid renders only the rows in the viewport plus a buffer. Two settings in `domVirtualizationSettings` control memory use:
 
-### Combined Virtual and Infinite Scrolling
-
-Use virtual scrolling for row rendering + infinite scrolling for data loading:
+- `rowBuffer` (default `5`): extra rows rendered above and below the viewport. Larger values reduce gaps during fast scrolling but add DOM nodes.
+- `maxPoolSize` (default `500`): the most DOM rows rendered at one time.
 
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="dataManager"
-    :enableVirtualization="true"
-    :allowPaging="true"
-    :pageSettings="pageSettings"
-    height="600px">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-    </e-columns>
+  <ejs-grid :dataSource="data" :enableDomVirtualization="true" :domVirtualizationSettings="domVirtualizationSettings" height="500px">
+    <!-- columns -->
   </ejs-grid>
 </template>
 
 <script setup>
-const pageSettings = { 
-  pageSize: 50,
-  mode: "Infinite"
-};
+import { provide } from "vue";
+import { GridComponent as EjsGrid, DomVirtualization } from "@syncfusion/ej2-vue-grids";
+
+const domVirtualizationSettings = { virtualDomType: "Row", rowBuffer: 5 };
+
+provide("grid", [DomVirtualization]);
 </script>
 ```
 
-### Programmatic Scrolling
+Use fewer buffer rows (2 or 3) for very large datasets or memory-limited devices.
 
-Scroll to specific rows or positions:
+## Optimize for Large Datasets
 
-```vue
-const scrollToRow = (rowIndex) => {
-  grid.value.ej2Instances.scrollIntoView(rowIndex);
-};
+Use the setting that fits the data size:
 
-const scrollToColumn = (columnField) => {
-  const columnIndex = grid.value.ej2Instances.getColumnIndexByField(columnField);
-  grid.value.ej2Instances.getContent().scrollLeft = 
-    grid.value.ej2Instances.getColumnByIndex(columnIndex).getScroll();
-};
-
-const scrollToTop = () => {
-  grid.value.ej2Instances.getContent().scrollTop = 0;
-};
-
-const scrollToBottom = () => {
-  const content = grid.value.ej2Instances.getContent();
-  content.scrollTop = content.scrollHeight;
-};
-```
-
-### Smooth Scrolling
-
-```css
-.e-grid .e-content {
-  scroll-behavior: smooth;
-}
-```
-
-### Scroll Events
-
-Capture scroll events for custom actions:
+- **Paging:** use it for large datasets that need grouping or editing. See [paging.md](paging.md).
+- **Row virtualization or infinite scrolling:** use `enableVirtualization` or `enableInfiniteScrolling` to render only visible rows.
+- **Column virtualization:** use `enableColumnVirtualization` when the grid has many columns.
+- **Fixed row height:** set `rowHeight` for very large datasets. The grid then skips row measurement.
 
 ```vue
-const onScroll = (args) => {
-  console.log("Scroll position:", args.target.scrollTop);
-  
-  // Load more data when near bottom
-  if (args.target.scrollTop > args.target.scrollHeight - args.target.clientHeight - 100) {
-    loadMoreData();
-  }
-};
+<ejs-grid :dataSource="data" height="500px" :enableVirtualization="true" :rowHeight="36"
+  :pageSettings="{ pageSize: 50 }"></ejs-grid>
 ```
 
-### Export Scrolled Data
+For performance details, see [performance.md](performance.md).
 
-When exporting or downloading, include all data (not just visible):
+## Related References
 
-```vue
-const exportAllData = () => {
-  // Temporarily disable virtualization to access all data
-  grid.value.ej2Instances.enableVirtualization = false;
-  grid.value.ej2Instances.excelExport();
-  grid.value.ej2Instances.enableVirtualization = true;
-};
-```
+- [dom-virtualization.md](dom-virtualization.md): DOM pooling and the viewport row model.
+- [data-binding.md](data-binding.md): custom binding and `dataStateChange`.
+- [performance.md](performance.md): performance tuning.
+- [paging.md](paging.md): paging, the alternative to virtual scrolling.
+- [frozen.md](frozen.md): frozen rows and columns.
 
----
+## Options API Difference
 
-## Common Scrolling Patterns
-
-### Lazy Loading with Cache
-
-```vue
-const lazyLoadedPages = {};
-
-const pageLoad = (args) => {
-  if (lazyLoadedPages[args.requestType]) {
-    // Use cached data
-    args.result = lazyLoadedPages[args.requestType];
-  } else {
-    // Fetch new data
-    lazyLoadedPages[args.requestType] = args.result;
-  }
-};
-```
-
-### Scroll Synchronization Between Multiple Grids
-
-```vue
-const syncScroll = (sourceGrid, targetGrid) => {
-  sourceGrid.getContent().addEventListener('scroll', function() {
-    targetGrid.getContent().scrollLeft = this.scrollLeft;
-  });
-};
-```
-
-### Accessibility with Scrolling
-
-Ensure keyboard navigation works with virtual scrolling:
-
-```vue
-const onKeyDown = (args) => {
-  if (args.key === "ArrowDown") {
-    grid.value.ej2Instances.scrollIntoView(grid.value.ej2Instances.currentIndex + 1);
-  }
-  if (args.key === "ArrowUp") {
-    grid.value.ej2Instances.scrollIntoView(grid.value.ej2Instances.currentIndex - 1);
-  }
-};
-```
+- Inject modules with `provide: { grid: [VirtualScroll] }`.
+- Get the instance with `this.$refs.grid.ej2Instances`.
+- Declare handlers (`rowSelected`, `dataBound`, `created`) in `methods`.

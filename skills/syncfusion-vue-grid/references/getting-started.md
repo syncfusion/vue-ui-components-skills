@@ -11,6 +11,9 @@
 - [Define Row Data](#define-row-data)
 - [Define Columns](#define-columns)
 - [Enable Core Features](#enable-core-features)
+- [Prerequisites](#prerequisites)
+- [Registering Syncfusion License](#registering-syncfusion-license)
+- [Troubleshooting](#troubleshooting)
 - [Running Your Project](#running-your-project)
 
 ## When to Use
@@ -444,6 +447,33 @@ Set `allowGrouping` to true and inject the Group module:
 ```
 
 **Important:** If the Group module is not injected, the group drop area will not render.
+
+---
+
+## Prerequisites
+
+| Requirement | Version |
+| --- | --- |
+| Vue 2 | 2.6 or higher (Vue 2.7 needs Syncfusion Grid 20.3.47 or above) |
+| Node.js | 16.0.0 or above |
+
+---
+
+## Registering Syncfusion License
+
+The Grid needs a valid license key. Register it once at app startup to avoid the trial banner:
+
+```js
+import { registerLicense } from '@syncfusion/ej2-base';
+registerLicense('YOUR_LICENSE_KEY');
+```
+
+---
+
+## Troubleshooting
+
+- **Grid not rendering styles:** Make sure the theme CSS is imported in `src/App.vue`. Remove any default Vue CLI starter styles that override the Grid styles.
+- **Trial license warning banner:** Register a license key with `registerLicense()` from `@syncfusion/ej2-base`.
 
 ---
 

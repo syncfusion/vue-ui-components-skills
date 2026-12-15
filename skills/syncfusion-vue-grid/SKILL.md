@@ -236,12 +236,14 @@ The Vue Grid is built on Syncfusion's Essential JS 2 framework and provides:
 📄 **Read:** [references/editing.md](references/editing.md)
 - Enabling editing
 - Edit modes (Normal, Dialog, Batch, Template)
-- Edit types (text, numeric, dropdown, date)
+- Edit types (text, numeric, dropdown, checkbox, date) and `edit.params`
+- Editor instances and `editTemplate` editors
 - Inline editing
 - Dialog editing
 - Batch editing
 - Template editing
 - Server persistence
+- Editing style (CSS for edited rows, inputs, dialog and command buttons)
 - Advanced editing
 
 ### Column Validation
@@ -365,6 +367,57 @@ The Vue Grid is built on Syncfusion's Essential JS 2 framework and provides:
 - Programmatic search
 - Search events
 - Advanced search
+
+### Tool Panel
+📄 **Read:** [references/tool-panel.md](references/tool-panel.md)
+- Columns, Filters, Edit and Custom panels
+- Reorder, row groups and values areas
+
+### Status Bar
+📄 **Read:** [references/status-bar.md](references/status-bar.md)
+- Row count, selected row count and selected cell aggregates panels
+- Value formatting and custom panels
+
+### Expand Group by Level
+📄 **Read:** [references/expand-group-by-level.md](references/expand-group-by-level.md)
+- `defaultExpanded` and `isGroupOpenByDefault`
+- Sticky group caption row
+
+### Undo and Redo Editing
+📄 **Read:** [references/undo-redo-editing.md](references/undo-redo-editing.md)
+- Toolbar items, keyboard shortcuts and stack limit
+- Batch undo and redo
+
+### Find and Highlight
+📄 **Read:** [references/find-and-highlight.md](references/find-and-highlight.md)
+- Find toolbar item, `findSettings` and find methods
+- Search on each keystroke (immediate search)
+
+### Advanced Filtering
+📄 **Read:** [references/advanced-filter.md](references/advanced-filter.md)
+- `AdvancedFilter` module, enabling, initial filter
+- Events and methods
+
+### Formula
+📄 **Read:** [references/formula.md](references/formula.md)
+- `allowFormula`, `formulaSettings`, calculation mode
+- Cell references, built-in functions, error codes
+- Custom functions, `addFormula` and `removeFormula`
+
+### Highlight Changes (Flash Cell)
+📄 **Read:** [references/highlight-changes.md](references/highlight-changes.md)
+- Flash cells when values change
+- Flash settings, programmatic flashing, CSS
+
+### Integrate Chart in Grid
+📄 **Read:** [references/integrate-chart-in-grid.md](references/integrate-chart-in-grid.md)
+- `GridChart` from the context menu
+- Chart types, property panel, `updateChartSettings`
+
+### Updating Data
+📄 **Read:** [references/updating-data.md](references/updating-data.md)
+- `setCellValue`, `setRowData`, `addRecord`, `updateRow`, `deleteRecord`
+- Async variants and high-frequency updates
 
 ### Globalization
 📄 **Read:** [references/globalization.md](references/globalization.md)

@@ -105,7 +105,7 @@ const pdfExportProperties = {
 grid.value.pdfExport(pdfExportProperties);
 ```
 
-Supported page sizes: Letter, Note, Legal, A0-A9, B0-B5, Archa-Arche, Flsa, HalfLetter, Letter11x17, Ledger
+Supported orientations: `Portrait` (default) and `Landscape`.
 
 ### Change Page Size
 ```javascript
@@ -114,6 +114,8 @@ const pdfExportProperties = {
 };
 grid.value.pdfExport(pdfExportProperties);
 ```
+
+Supported page sizes: Letter, Note, Legal, A0-A9, B0-B5, Archa, Archb, Archc, Archd, Arche, Flsa, HalfLetter, Letter11x17, Ledger.
 
 ### Define Custom File Name
 ```javascript
@@ -148,7 +150,16 @@ const pdfExportProperties = {
 grid.value.pdfExport(pdfExportProperties);
 ```
 
+### Horizontal Overflow
+Set `allowHorizontalOverflow` in `pdfExportProperties` to fit all columns when there are too many for one page width.
+
+```javascript
+grid.value.pdfExport({ allowHorizontalOverflow: true });
+```
+
 ### Export as Blob
+Pass `true` as the fourth argument: `pdfExport(null, null, null, true)`. The promise is returned in `pdfExportComplete`.
+
 ```vue
 <template>
   <ejs-grid 
@@ -359,3 +370,162 @@ const pdfHeaderQueryCellInfo = (args) => {
   }
 };
 ```
+
+
+## Additional Options and Patterns
+
+### Module and Setup
+Set `allowPdfExport` to `true` and inject `PdfExport` (with `Toolbar` for the toolbar item). Options API: `provide: { grid: [Toolbar, PdfExport] }`, and use `this.$refs.grid.pdfExport()`. The toolbar item id is `<gridId>_pdfexport`. Other modules by feature: `Page` (current page), `Filter`, `Group`, `DetailRow` (hierarchy), `Aggregate`.
+
+### pdfExportProperties Reference
+
+| Property | Purpose |
+|---|---|
+| `exportType` | `CurrentPage` or `AllPages` |
+| `dataSource` | Custom, selected or filtered data. Use the same `field` names as the grid columns. |
+| `includeHiddenColumn` | Export hidden columns |
+| `columns` | Custom export columns (`field`, `headerText`, `textAlign`, `width`). Can include fields not in the grid. |
+| `pageOrientation` | `Portrait` or `Landscape` |
+| `pageSize` | Page size such as `A4` |
+| `fileName` | Output file name |
+| `allowHorizontalOverflow` | Fit all columns across the page |
+| `header` / `footer` | Header and footer content |
+| `theme` | `header`, `caption`, `record` styles and fonts |
+| `hierarchyExportMode` | `Expanded` (default), `All`, `None` |
+| `multipleExport` | `type` (`AppendToPage` or `NewPage`) and `blankSpace` |
+
+`pdfExport(properties, isMultipleExport, pdfDoc, isBlob)`.
+
+### Header and Footer Content Types
+Header and footer use `fromTop` / `fromBottom`, `height` and a `contents` array.
+
+| `type` | Key properties |
+|---|---|
+| `Text` | `value`, `position`, `style` (`textBrushColor`, `fontSize`) |
+| `Line` | `points` (`x1,y1,x2,y2`), `style` (`penColor`, `penSize`, `dashStyle`) |
+| `PageNumber` | `pageNumberType`, `format`, `position`, `style` (`hAlign`) |
+| `Image` | `src` (file or base64 JPEG), `position`, `size` |
+
+- Line `dashStyle`: `Dash`, `Dot`, `DashDot`, `DashDotDot`, `Solid`.
+- Page number types: `LowerLatin`, `UpperLatin`, `LowerRoman`, `UpperRoman`, `Number`, `Arabic`.
+- `format` is optional, for example `Page {$current} of {$total}`.
+
+### Theme and Fonts
+Default font is Helvetica. Other standard fonts: TimesRoman, Courier, Symbol. Theme keys are `header`, `caption` (group caption) and `record`. Each takes `font`, `fontColor`, `bold` and (for header) `border`.
+
+For a custom font, use `PdfTrueTypeFont(base64Font, size)` from `@syncfusion/ej2-pdf-export`. It takes a base64 string.
+
+```javascript
+import { PdfTrueTypeFont } from '@syncfusion/ej2-pdf-export';
+const pdfExportProperties = {
+  theme: {
+    header: { font: new PdfTrueTypeFont(base64AlgeriaFont, 12), fontColor: '#000080', bold: true },
+    caption: { font: new PdfTrueTypeFont(base64AlgeriaFont, 10) },
+    record: { font: new PdfTrueTypeFont(base64AlgeriaFont, 9) }
+  }
+};
+```
+
+### Conditional Cell Style (grid and PDF)
+`pdfQueryCellInfo` styles the PDF cell. `queryCellInfo` styles the grid cell. Both can be used together.
+
+```javascript
+const pdfQueryCellInfo = (args) => {
+  if (args.column.field === 'Freight') args.style = { backgroundColor: '#99ffcc' };
+};
+const queryCellInfo = (args) => {
+  if (args.column.field === 'Freight') args.cell.bgColor = '#99ffcc';
+};
+```
+
+### Show or Hide Columns While Exporting
+Set `visible` in `toolbarClick`, call `pdfExport()`, then restore in `pdfExportComplete`. For stacked headers, use nested paths such as `grid.value.ej2Instances.columns[1].columns[0].visible`.
+
+### Custom Data Source
+```javascript
+grid.value.pdfExport({ dataSource: changedData });
+```
+
+### Custom Date Format
+Set `format` on the column. It is used in the export too.
+
+```vue
+<e-column field="OrderDate" type="date" :format="{ type: 'date', format: &quot;EEE, MMM d, ''yy&quot; }" width="100"></e-column>
+```
+
+### Custom Aggregate Export
+Inject `Aggregate`. Use `type="Custom"` with `customAggregate` on the aggregate column and a `footerTemplate`. The function receives data (`data.result` or an array) and returns text.
+
+```javascript
+const customAggregateFn = (data) => {
+  const list = data.result ? data.result : data;
+  return `Brazil count: ${list.filter(i => i.ShipCountry === 'Brazil').length}`;
+};
+```
+
+### Row and Column Spanning
+Use `queryCellInfo` (`args.rowSpan`, `args.colSpan`) for the grid. In `pdfQueryCellInfo` use `args.cell.rowSpan` and `args.colSpan`. The `updateCell` method does not support spanning.
+
+### Merge Duplicate Cells
+Merge in the grid with `dataBound`. For PDF, count equal values in `pdfQueryCellInfo` and set `currentCell.rowSpan`. Reset the counters in `pdfExportComplete`.
+
+### Spinner
+`showSpinner()` before export and `hideSpinner()` in `pdfExportComplete`. Inject `Page` if paging is used.
+
+### Export Multiple Grids
+Set `exportGrids` on the first grid with the grid ids, and `allowPdfExport` on each grid. Call `firstGrid.value.pdfExport(props, true)`.
+
+```vue
+<ejs-grid ref="firstGrid" id="FirstGrid" :allowPdfExport="true" :exportGrids="['FirstGrid', 'SecondGrid']" ...>
+```
+
+Use `multipleExport: { type: 'AppendToPage', blankSpace: 10 }` for the same page, or `{ type: 'NewPage' }`. The toolbar id is `FirstGrid_pdfexport`. Not supported with server export.
+
+### Hierarchy Grid Export
+Inject `DetailRow`. `hierarchyExportMode`: `Expanded` (default), `All`, `None`. Format child columns with the `exportDetailDataBound` event:
+
+```javascript
+const exportDetailDataBound = (args) => {
+  args.childGrid.columns[2].format = { type: 'date', format: 'dd\\/MM\\/yyyy' };
+};
+```
+
+### Export With Templates
+- **Column template:** In `pdfQueryCellInfo` set `args.image = { base64, height, width }` or `args.hyperLink = { target, displayText }`. Images must be base64.
+- **Detail template:** Handle `exportDetailTemplate`. Set `args.value = { columnCount, columnHeader, rows }`. Use `args.parentRow.data` for the parent record. Cells take `index`, `value`, `colSpan`, `rowSpan`, `image`, `hyperLink` and `style` (`backColor`, `fontColor`, `fontSize`, `bold`, `pdfTextAlignment`). If `columnCount` is missing, it comes from the first row's cells. With `rowSpan`, give the cell `index`.
+- **Caption template:** Handle `exportGroupCaption` and set `args.captionText`. Inject `Group`.
+
+```javascript
+const exportGroupCaption = (args) => {
+  args.captionText = args.data.field + ' - ' + args.data.key;
+};
+```
+
+### Remove Header Row
+Use `pdfHeaderQueryCellInfo`: set `args.cell.value = ''` and `args.cell.height = ''`.
+
+### Pass Extra Parameters to the Server
+```javascript
+queryClone.value = grid.value.ej2Instances.query;
+grid.value.ej2Instances.query = new Query().addParams('recordcount', '15');
+grid.value.pdfExport();
+// in pdfExportComplete: restore the query
+grid.value.ej2Instances.query = queryClone.value;
+```
+
+### Server-Side PDF Export
+Call `grid.value.serverPdfExport('Home/PdfExport')` from `toolbarClick` (inject `Toolbar`). The server needs NuGet packages `Syncfusion.EJ2` and `Syncfusion.EJ2.GridExport`.
+
+```csharp
+public ActionResult PdfExport([FromForm] string gridModel)
+{
+    GridPdfExport exp = new GridPdfExport();
+    Grid gridProperty = ConvertGridObject(gridModel);
+    return exp.PdfExport<OrdersDetails>(gridProperty, OrdersDetails.GetAllRecords());
+}
+```
+
+- Pass `true` as the third argument to `PdfExport` to get a `MemoryStream`.
+- Merge streams with `PdfDocumentBase.Merge(finalDoc, streams)` (Essential PDF). Works with memory streams, file streams and local files. Return a `FileStreamResult` to download.
+- Rotate header text on the server with `PdfExportProperties.BeginCellLayout`. Client-side rotation is not supported.
+- Limits: detail and caption template export, and multiple grids export, are not supported in server export.

@@ -57,6 +57,8 @@ const selectionOptions = { type: 'Multiple'};
 </style>
 ```
 
+The clipboard needs no module. Set `selectionSettings` so rows or cells can be selected. Options API: put `selectionOptions` in `data()`, register components in `components`, and call `this.$refs.grid.copy()`.
+
 ## Copy with Headers
 
 Copy selected data including column headers into the clipboard:
@@ -175,6 +177,8 @@ provide('grid', [Edit, Toolbar]);
 </script>
 ```
 
+The `enableAutoFill` property shows the autofill icon on cell selection. Modules to inject: `Edit`, `Toolbar`. Options API: use `provide: { grid: [Edit, Toolbar] }`.
+
 ### How to Use AutoFill
 
 1. Select the cells from which you want to copy data
@@ -188,7 +192,8 @@ provide('grid', [Edit, Toolbar]);
 - String data dragged to number-type cells will display NaN
 - String-type cells dragged to date-type cells display empty
 - Cannot generate non-linear series or sequential data automatically
-- Autofill feature only applies to viewport cell with virtual/infinite scrolling or column virtualization enabled
+- With virtual scrolling, infinite scrolling or column virtualization, autofill only applies to cells in the viewport
+- It copies and pastes a selected range. It cannot build complex series or patterns from non-sequential data
 
 ## Paste
 
@@ -245,3 +250,4 @@ provide('grid', [Edit, Toolbar]);
 - String data pasted to number-type cells displays NaN
 - String-type cells pasted to date-type cells display empty
 - Ensure data types are compatible before pasting
+- Modules to inject: `Edit`, `Toolbar`

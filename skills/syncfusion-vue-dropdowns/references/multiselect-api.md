@@ -13,6 +13,8 @@
 | `:allowFiltering` | boolean | false | Enable filtering |
 | `:mode` | string | "Box" | Selection mode |
 | `:showSelectAll` | boolean | true | Show select all |
+| `:summaryTagCount` | number | 0 | Threshold that triggers summary template display. When the number of selected items in `CheckBox` mode exceeds this value, the `summaryTagTemplate` is rendered instead of individual chips. |
+| `summaryTagTemplate` | string | `'${selectedCount} items selected'` | Customizable string template for displaying selected items in the input field when the selected count exceeds `:summaryTagCount`. Supports `${selectedCount}` and `${totalCount}` placeholder tokens. Only effective in `CheckBox` mode. |
 | `:maximumSelectionLength` | number | -1 | Max selections |
 | `:showClearButton` | boolean | false | Show clear button |
 | `:enabled` | boolean | true | Enable component |

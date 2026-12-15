@@ -28,23 +28,84 @@ Use this skill when you need to:
 
 The Syncfusion EJ2 Vue Grid supports row, cell, and column selection. Configure `selectionSettings` to choose single or multiple selection and to control behaviors such as checkbox-only selection, column selection, and persistent selection.
 
-Selection is enabled by default, and the grid uses `mode: 'Row'` with `type: 'Single'` unless you override those values.
+Selection is enabled by default, and the grid uses `mode: 'Row'` with `type: 'Single'` unless you override those values. Users select with mouse clicks, the arrow keys, or touch. To disable selection, set `allowSelection` to `false`.
+
+The selection module (`SelectionService`) is loaded by default. Do not inject it.
+
+With `type: 'Multiple'`, hold CTRL and click to pick several rows, cells, or columns. Hold SHIFT and click to select a range.
+
+Examples use the Composition API. For the Options API, use `this.$refs.grid.ej2Instances` in `methods` and `data()` for settings. Methods such as `selectRow` can be called on the grid ref directly. Column methods are shown on `selectionModule`.
 
 ## Selection Settings
 
 Common `selectionSettings` properties:
-- `mode`: `'Row' | 'Cell' | 'Both'` — selects rows, cells, or both.
-- `type`: `'Single' | 'Multiple'` — selects one item or many.
+- `mode`: `'Row' | 'Cell' | 'Both'` — selects rows, cells, or both. Default is `Row`.
+- `type`: `'Single' | 'Multiple'` — selects one item or many. Default is `Single`.
 - `allowColumnSelection`: `true | false` — enables column header selection.
-- `checkboxOnly`: `true | false` — allows selection only on checkbox clicks.
+- `checkboxOnly`: `true | false` — allows selection only on checkbox clicks. It also restricts selecting or deselecting rows or cells by clicking them.
 - `checkboxMode`: `'Default' | 'ResetOnRowClick'` — controls how checkboxes behave.
-- `persistSelection`: `true | false` — keeps selection across paging and refresh.
+- `persistSelection`: `true | false` — keeps selection across paging and refresh. Default `false`.
 - `enableSimpleMultiRowSelection`: `true | false` — enables single-click multi-row selection.
-- `enableToggle`: `true | false` — lets users click a selected item again to deselect it.
-- `cellSelectionMode`: `'Flow' | 'Box' | 'BoxWithBorder'` — controls cell range selection shape.
+- `enableToggle`: `true | false` — lets users click a selected item again to deselect it. Default `true`.
+- `cellSelectionMode`: `'Flow' | 'Box' | 'BoxWithBorder'` — controls cell range selection shape. Default `Flow`.
 - `isRowSelectable`: callback to conditionally allow selection per row.
 
 You can also pre-select a row during initial rendering with the `selectedRowIndex` property.
+
+Change a setting at runtime:
+
+```js
+grid.value.ej2Instances.selectionSettings.type = "Multiple";
+grid.value.ej2Instances.selectionSettings.mode = "Both";
+```
+
+### Selection type and mode
+
+- `Single`: one row, cell, or column at a time.
+- `Multiple`: many. Needed for CTRL and SHIFT selection.
+- `Row`: rows only. `Cell`: cells only. `Both`: rows and cells together.
+- Row selection needs `mode` `Row` or `Both`. Cell selection needs `Cell` or `Both`.
+
+### Touch
+
+Tapping a row selects it. For multi-selection, tap a row, tap the popup that appears, then tap more rows (or rows and cells). Multi-selection needs `type: 'Multiple'`.
+
+## Prevent Deselection and Control Toggling
+
+Only what the docs describe:
+
+| Need | How |
+|---|---|
+| Stop a click on a selected item from deselecting it | `enableToggle` controls click-to-deselect. It defaults to `true`. With it on, clicking a selected row, cell, or column unselects it. It applies to all selection types. The docs do not show an `enableToggle: false` sample. |
+| Multi-selection and a plain click | With multi-selection on, the first click on a selected row (no CTRL) clears the multi-selection. A second click on the same row unselects it. |
+| Allow selection only through checkboxes | `checkboxOnly: true`. Clicking rows or cells no longer selects or deselects them. |
+| Cancel a deselection | Handle `rowDeselecting`, `cellDeselecting`, or `columnDeselecting`. They fire just before deselecting and let you decide whether to deselect. The column example sets `args.cancel = true` in `columnDeselecting`. |
+| Keep selection across paging and refresh | `persistSelection: true` (see below) |
+| Stop a row from being selected at all | `isRowSelectable` or `args.isSelectable = false` in `rowDataBound` (see Checkbox Selection) |
+
+```js
+const columnDeselecting = (args) => {
+  if (args.column.field === "Freight") args.cancel = true;
+};
+```
+
+### Persist selection
+
+```js
+const selectionSettings = { type: "Multiple", mode: "Both", persistSelection: true, allowColumnSelection: true };
+```
+
+- Define one column as primary key (`isPrimaryKey`). Persist selection needs it.
+- Only supported for `Multiple` type.
+- Not supported for cell selection.
+
+### Clear all selection
+
+`clearSelection()` removes row, cell, and column selection. In `Both` mode, call `clearCellSelection()` and `clearRowSelection()` separately. Use `clearColumnSelection()` for columns.
+
+```js
+grid.value.clearSelection();
+```
 
 ## Critical Rule
 
@@ -189,6 +250,50 @@ const selectionSettings = {
 this.$refs.grid.clearRowSelection();
 ```
 
+`clearRowSelection` works with `Single` and `Multiple` types.
+
+### Deselect rows programmatically
+
+```javascript
+grid.value.ej2Instances.selectionModule.deselectRow(2);
+grid.value.ej2Instances.selectionModule.deselectRows([1, 3]);
+```
+
+### Select a row on any page
+
+Combine `pagerModule.goToPage(page)` and `selectRow(index)`. Re-select in `actionComplete` so the row stays selected after paging.
+
+```javascript
+const actionComplete = () => grid.value.selectRow(indexInPage);
+grid.value.ej2Instances.pagerModule.goToPage(page);
+```
+
+### Select rows based on data
+
+Collect row indexes in `rowDataBound` (`args.row.getAttribute("data-rowindex")`), then call `selectRows(indexes)` in `dataBound` and reset the array.
+
+### Selected records across pages
+
+Set `persistSelection: true` with a primary key column. `getSelectedRecords()` then returns records from all pages. `getSelectedRows()` returns the selected row elements.
+
+### Pass selected records to a server
+
+Send `grid.getSelectedRecords()` with `fetch` (or `Ajax` from `@syncfusion/ej2-base`) as JSON.
+
+```javascript
+const rows = JSON.stringify(grid.value.ej2Instances.getSelectedRecords());
+await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: rows });
+```
+
+### Row selection event timing
+
+| Event | When |
+|---|---|
+| `rowSelecting` | Before a row is selected. Set `args.cancel = true` to block. |
+| `rowSelected` | After a row is selected |
+| `rowDeselecting` | Just before a selected row is deselected |
+| `rowDeselected` | After a row is deselected |
+
 ### Row selection events
 
 ```vue
@@ -252,6 +357,16 @@ const selectionSettings = {
   cellSelectionMode: 'Box' // 'Flow' | 'Box' | 'BoxWithBorder'
 };
 ```
+
+| Mode | Behavior |
+|---|---|
+| `Flow` | Default. Selects from the start index to the end index, including all cells in between across rows. |
+| `Box` | Selects the cells inside the start and end column and row range. |
+| `BoxWithBorder` | Like `Box`, with a border around the selected range. |
+
+Cell selection ranges need `mode` `Cell` or `Both` and `type: 'Multiple'`. `selectCellsByRange` selects a box with `Box`. With `Flow` it also selects the other cells of the selected rows.
+
+`clearCellSelection` works with `Single` and `Multiple`. `getSelectedRowCellIndexes()` returns `{ rowIndex, cellIndexes }` items.
 
 ### Select cells programmatically
 
@@ -345,6 +460,23 @@ this.$refs.grid.selectColumnWithExisting(2);
 this.$refs.grid.clearColumnSelection();
 ```
 
+`clearColumnSelection` works with `Single` and `Multiple`.
+
+Notes from the docs:
+- `selectColumn(index)` needs `allowColumnSelection: true` and `type: 'Single'`.
+- `selectColumns([..])` needs `allowColumnSelection: true` and `type: 'Multiple'`. Call `clearColumnSelection()` first to replace the selection.
+- `selectColumnsByRange(start, end)` selects a continuous range.
+- `selectColumnWithExisting(index)` adds a column to the current selection.
+- The column methods are shown on `grid.value.ej2Instances.selectionModule`.
+
+Column event args: `args.column.field`, `args.headerCell`. `columnSelecting` and `columnDeselecting` accept `args.cancel`.
+
+### Column selection CSS
+
+```css
+.e-grid .e-columnselection { background-color: #aec2ec; }
+```
+
 ### Column selection events
 
 ```vue
@@ -421,6 +553,22 @@ const selectionSettings = {
 };
 ```
 
+### Checkbox mode values
+
+- `Default`: click rows one by one to select several. The row checkbox also checks.
+- `ResetOnRowClick`: clicking a row resets the earlier selection. Use CTRL for multiple and SHIFT for a range.
+
+### Single row in checkbox mode
+
+Use `checkboxMode: 'ResetOnRowClick'`, and clear in `rowSelecting` when a checkbox is clicked. `ResetOnRowClick` resets on row clicks, not on checkbox clicks.
+
+```javascript
+const selectionOptions = { checkboxMode: 'ResetOnRowClick' };
+const rowSelecting = (args) => {
+  if (args.target && args.target.classList.contains('e-icons')) grid.value.clearSelection();
+};
+```
+
 ### Restrict selection to checkbox clicks
 
 ```javascript
@@ -430,6 +578,8 @@ const selectionSettings = {
   checkboxOnly: true
 };
 ```
+
+By default a click on the row or on its checkbox selects. With `checkboxOnly: true`, only the checkbox selects. To persist selection, set `persistSelection` and a primary key column.
 
 ### Hide the header select-all checkbox
 
@@ -449,10 +599,22 @@ const rowDataBound = (args) => {
 };
 ```
 
+`rowDataBound` fires per row after binding. Set `args.isSelectable = false` to block selection of that row.
+
 ### Use `isRowSelectable` for partial selection
 
 ```javascript
-const isRowSelectable = (data) => data.Status !== 'Cancelled';
+const isRowSelectable = (data, columns) => data.Status !== 'Cancelled';
+```
+
+Pass it as `:isRowSelectable="isRowSelectable"`. It returns `true` for selectable rows. For local data it runs once over all items when the grid loads. For remote data it runs on the rows of the current page at first render, and again after each action such as paging, filtering, or sorting. The docs sample uses `persistSelection: true` with a primary key and a `type="checkbox"` column.
+
+### Selection CSS
+
+```css
+.e-grid td.e-selectionbackground { background-color: #00b7ea; }      /* selected row */
+.e-grid td.e-cellselectionbackground { background-color: #00b7ea; }  /* selected cell */
+.e-grid .e-columnselection { background-color: #aec2ec; }            /* selected column */
 ```
 
 ### Persist checkbox selection across pages

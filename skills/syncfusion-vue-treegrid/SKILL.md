@@ -140,6 +140,8 @@ Complete API documentation for all TreeGrid properties, methods, and events:
 - Row indentation controls
 - Row styling and templates
 
+📄 **Read:** [references/hierarchy-checkbox.md](references/hierarchy-checkbox.md) for checkboxes that cascade through a tree (mostly not verified for Vue; see the file)
+
 📄 **Read:** [references/selection.md](references/selection.md)
 - Cell and row selection modes
 - Checkbox selection configuration
@@ -194,8 +196,8 @@ Complete API documentation for all TreeGrid properties, methods, and events:
 
 📄 **Read:** [references/virtual-scrolling.md](references/virtual-scrolling.md)
 - Virtual scrolling architecture and performance
-- Row height and buffer configuration
-- Dynamic row height handling
+- Row height and buffer configuration (fixed row height via CSS)
+- Limitations: features that change row height, such as text wrapping, are not supported
 - Memory optimization with virtual scrolling
 
 ### Infinite Scrolling
@@ -205,6 +207,14 @@ Complete API documentation for all TreeGrid properties, methods, and events:
 - Load event and data fetching
 - Real-time loading indicators
 - Memory management patterns
+
+### DOM Virtualization
+
+📄 **Read:** [references/dom-virtualization.md](references/dom-virtualization.md)
+- `DomVirtualization` module and `enableDomVirtualization`
+- `domVirtualizationSettings` (rowBuffer, maxPoolSize, autoRowHeight, scrollThrottle)
+- Dynamic row height and the `setRowHeight` callback
+- Virtual scroll mode, massive datasets and troubleshooting
 
 ## Editing & Validation
 
@@ -338,9 +348,8 @@ Complete API documentation for all TreeGrid properties, methods, and events:
 </template>
 
 <script setup>
-import { ej2grid } from '@syncfusion/ej2-vue-grids';
 import { provide } from 'vue';
-import { TreeGridComponent as EjsTreegrid, Inject, Page, Sort } from '@syncfusion/ej2-vue-treegrid';
+import { TreeGridComponent as EjsTreegrid, Page, Sort } from '@syncfusion/ej2-vue-treegrid';
 
 const data = [
   { TaskID: 1, TaskName: 'Planning', Duration: 10 },
@@ -364,11 +373,9 @@ For complete working examples, visit: `../code-snippet/treegrid/`
 ## Common Patterns
 
 ### Pattern 1: Editable Data Grid with Validation
-1. Enable editing via `allowEditing`
-2. Set edit mode (inline or dialog)
-3. Configure `editSettings`
-4. Add `Inject` with Edit module
-5. Reference: `code-snippet/treegrid/editing/`
+1. Set `editSettings` with `allowEditing`, `allowAdding`, `allowDeleting` and `mode` (Cell, Row, Dialog or Batch)
+2. Inject the `Edit` module with `provide('treegrid', [Edit])`
+3. Reference: `code-snippet/treegrid/editing/`
 
 ### Pattern 2: Filterable & Sortable List
 1. Enable filtering with `allowFiltering`

@@ -1,546 +1,204 @@
 # Adaptive UI
 
 ## Table of Contents
-- [When to Use This Guide](#when-to-use)
+- [When to Use This Guide](#when-to-use-this-guide)
 - [Enable Adaptive UI](#enable-adaptive-ui)
-- [Adaptive Rendering Modes](#adaptive-rendering-modes)
-- [Adaptive UI with Virtualization](#adaptive-ui-with-virtualization)
-- [Mobile Device Handling](#mobile-device-handling)
-- [Responsive Columns](#responsive-columns)
-- [Adaptive Detail Templates](#adaptive-detail-templates)
+- [Adaptive Dialogs](#adaptive-dialogs)
+- [Vertical Row Rendering](#vertical-row-rendering)
+- [Adaptive Layout on Small Screens Only](#adaptive-layout-on-small-screens-only)
+- [Related References](#related-references)
 
 ## When to Use This Guide
 
-Use this reference when:
-- **Building responsive grids** that work on mobile and desktop
-- **Enabling vertical row rendering** for narrow screens
-- **Optimizing grid layout** for small screens and devices
-- **Configuring adaptive UI modes** (Details, Grid, Both)
-- **Handling device-specific rendering** automatically
-- **Creating mobile-friendly data display** with proper viewport handling
+Use this reference when the grid must work on small screens. Adaptive UI changes the filter, sort, column chooser, column menu and edit dialogs. It can also show each row as a vertical list.
+
+Examples use Vue 3 Composition API (`<script setup>`, `provide('grid', [...])`). For the Options API, put handlers in `methods`, data in `data()`, and use `provide: { grid: [...] }`. Reach the grid through `this.$refs.grid.ej2Instances`.
 
 ## Enable Adaptive UI
 
-### Basic Adaptive Configuration
+Set `enableAdaptiveUI` to `true`. The grid then renders the adaptive layout for its dialogs and can render rows vertically.
+
+| Property | Values | Purpose |
+|---|---|---|
+| `enableAdaptiveUI` | `true` / `false` | Turns on the adaptive layout. Needed for vertical rows. |
+| `rowRenderingMode` | `Horizontal` (default), `Vertical` | Row layout. |
+| `adaptiveUIMode` | `Both` (default), `Mobile` | Where the adaptive layout renders. `Mobile` limits it to small screens. |
+| `adaptiveDlgTarget` | HTMLElement | Element that holds the adaptive dialogs. Set it in the `load` event. |
+
+> The column menu works only when `rowRenderingMode` is `Horizontal`.
+
+## Adaptive Dialogs
+
+The docs wrap the grid in an `e-mobile-content` element. The `load` event sets `adaptiveDlgTarget` to that element, so the dialogs open inside it.
+
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-      <e-column field="OrderDate" headerText="Order Date" type="date" format="yMd" width="130"></e-column>
-    </e-columns>
-  </ejs-grid>
+  <div class="e-mobile-content">
+    <ejs-grid ref="grid" :dataSource="data" height="100%" :enableAdaptiveUI="true"
+      :allowPaging="true" :allowSorting="true" :allowFiltering="true"
+      :editSettings="editSettings" :toolbar="toolbar" :filterSettings="filterSettings" :load="load">
+      <e-columns>
+        <e-column field="SNO" headerText="S NO" width="150" :isPrimaryKey="true" :validationRules="orderidrules"></e-column>
+        <e-column field="Model" headerText="Model Name" width="200" editType="dropdownedit" :validationRules="customeridrules"></e-column>
+        <e-column field="Developer" headerText="Developer" width="200" :validationRules="customeridrules" :filter="menuFilter"></e-column>
+        <e-column field="AndroidVersion" headerText="Android Version" width="200" :filter="checkboxFilter"></e-column>
+      </e-columns>
+    </ejs-grid>
+  </div>
 </template>
 
 <script setup>
-import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns } from '@syncfusion/ej2-vue-grids';
-import { ref } from 'vue';
+import { provide, ref } from "vue";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, Filter, Sort, Edit, Toolbar, Page } from "@syncfusion/ej2-vue-grids";
+import { data } from "./datasource.js";
 
-const data = ref([
-  { OrderID: 10248, CustomerID: 'VINET', Freight: 32.38, OrderDate: new Date(2023, 2, 15) },
-  { OrderID: 10249, CustomerID: 'TOMSP', Freight: 11.61, OrderDate: new Date(2023, 2, 16) }
-]);
+const grid = ref(null);
+const orderidrules = { required: true, number: true };
+const customeridrules = { required: true };
+const editSettings = { allowAdding: true, allowEditing: true, allowDeleting: true, mode: "Dialog" };
+const toolbar = ["Add", "Edit", "Delete", "Update", "Cancel", "Search"];
+const filterSettings = { type: "Excel" };
+const menuFilter = { type: "Menu" };
+const checkboxFilter = { type: "CheckBox" };
+
+const load = () => {
+  grid.value.ej2Instances.adaptiveDlgTarget = document.getElementsByClassName("e-mobile-content")[0];
+};
+provide("grid", [Filter, Sort, Edit, Toolbar, Page]);
 </script>
 ```
 
-When enabled, Grid automatically switches rendering mode based on screen width:
-- **Desktop** (default): Standard grid view
-- **Mobile**: Vertical detail row view or full-row template
+Options API: register `ejs-grid`, `e-columns`, `e-column` in `components`, put `load` in `methods` (use `this.$refs.grid.ej2Instances`), and use `provide: { grid: [Filter, Sort, Edit, Toolbar, Page] }`.
 
-### Adaptive UI with Paging
+## Vertical Row Rendering
+
+Set `rowRenderingMode` to `Vertical`. `enableAdaptiveUI` must be `true`. The default is `Horizontal`. Change it at run time with `grid.value.ej2Instances.rowRenderingMode = "Vertical"`.
+
+The docs example uses a DropDownList to switch between the two modes:
+
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :allowPaging="true"
-    :pageSettings="pageSettings">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
+  <ejs-dropdownlist index="0" width="150" :dataSource="dropDownData" :change="changeAlignment"></ejs-dropdownlist>
+  <div class="e-mobile-content">
+    <ejs-grid ref="grid" :dataSource="data" height="100%" :enableAdaptiveUI="true"
+      :allowPaging="true" :allowSorting="true" :allowFiltering="true"
+      :editSettings="editSettings" :toolbar="toolbar" :filterSettings="filterSettings" :load="load">
+      <e-columns>
+        <e-column field="SNO" headerText="S NO" width="150" :isPrimaryKey="true" :validationRules="orderidrules"></e-column>
+        <e-column field="Model" headerText="Model Name" width="200" editType="dropdownedit" :validationRules="customeridrules"></e-column>
+        <e-column field="Developer" headerText="Developer" width="200" :validationRules="customeridrules" :filter="menuFilter"></e-column>
+        <e-column field="AndroidVersion" headerText="Android Version" width="200" :filter="checkboxFilter"></e-column>
+      </e-columns>
+      <e-aggregates>
+        <e-aggregate>
+          <e-columns>
+            <e-column type="Count" field="Model" :footerTemplate="'sumTemplate'"></e-column>
+            <template v-slot:sumTemplate="{ data }"><span>Total Models: {{ data.Count }}</span></template>
+          </e-columns>
+        </e-aggregate>
+      </e-aggregates>
+    </ejs-grid>
+  </div>
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { provide, ref } from "vue";
+import { DropDownListComponent as EjsDropdownlist } from "@syncfusion/ej2-vue-dropdowns";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, AggregateDirective as EAggregate, AggregatesDirective as EAggregates, Filter, Sort, Edit, Toolbar, Page, Aggregate } from "@syncfusion/ej2-vue-grids";
+import { data } from "./datasource.js";
 
-const pageSettings = ref({ pageSize: 5 });
+const grid = ref(null);
+const orderidrules = { required: true, number: true };
+const customeridrules = { required: true };
+const editSettings = { allowAdding: true, allowEditing: true, allowDeleting: true, mode: "Dialog" };
+const toolbar = ["Add", "Edit", "Delete", "Update", "Cancel", "Search"];
+const filterSettings = { type: "Excel" };
+const menuFilter = { type: "Menu" };
+const checkboxFilter = { type: "CheckBox" };
+const dropDownData = [
+  { text: "Horizontal", value: "Horizontal" },
+  { text: "Vertical", value: "Vertical" }
+];
+
+const load = () => {
+  grid.value.ej2Instances.adaptiveDlgTarget = document.getElementsByClassName("e-mobile-content")[0];
+};
+const changeAlignment = (args) => {
+  grid.value.ej2Instances.rowRenderingMode = args.value;
+};
+provide("grid", [Filter, Sort, Edit, Toolbar, Page, Aggregate]);
 </script>
 ```
 
-Paging works seamlessly—rows display in full-row adaptive template on mobile, standard grid on desktop.
+Features that work in vertical rendering:
+- Paging, including the page size dropdown
+- Sorting
+- Filtering
+- Selection
+- Dialog editing
+- Aggregate
+- Infinite scroll
+- Toolbar items for Add, Filter, Sort, Edit, Delete, Search and a toolbar template, when their feature is on. A three-dot icon holds ColumnChooser, Print, PdfExport, ExcelExport and CsvExport, when those are on.
 
-## Adaptive Rendering Modes
+## Adaptive Layout on Small Screens Only
 
-### Detail Mode (Mobile First)
+By default, `enableAdaptiveUI: true` renders the adaptive layout on mobile and on desktop. Set `adaptiveUIMode` to `Mobile` to limit it to small screens. `rowRenderingMode` applies to the adaptive layout based on `adaptiveUIMode`.
+
 ```vue
 <template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Details'">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-      <e-column field="OrderDate" headerText="Date" type="date" format="yMd" width="130"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-```
-
-On mobile:
-- Shows each record as a detail card
-- Field names on left, values on right
-- Expandable for additional fields
-- Single column of data flowing vertically
-
-### Grid Mode (Horizontal Scroll)
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Grid'">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-```
-
-Displays traditional horizontal grid on all screen sizes.
-- Horizontally scrollable on mobile
-- Maintains all columns visible if width permits
-- Best for data that fits in few columns
-
-### Both Modes (Responsive Switch)
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Both'">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="ShipAddress" headerText="Address" width="150"></e-column>
-      <e-column field="ShipCity" headerText="City" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-```
-
-Smart switching:
-- **Desktop**: Shows grid (horizontal columns)
-- **Mobile**: Shows details (vertical rows)
-- Automatically detects viewport width
-- Best user experience across devices
-
-## Adaptive UI with Virtualization
-
-### Virtual Scrolling in Adaptive Mode
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :enableVirtualization="true"
-    :rowRenderingMode="'Details'"
-    :rowHeight="100">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-      <e-column field="OrderDate" headerText="Order Date" type="date" format="yMd" width="130"></e-column>
-      <e-column field="ShipAddress" headerText="Address" width="150"></e-column>
-    </e-columns>
-  </ejs-grid>
+  <div class="e-mobile-content">
+    <ejs-grid ref="grid" id="Grid" :dataSource="data" height="100%" :enableAdaptiveUI="true"
+      adaptiveUIMode="Mobile" :allowPaging="true" :allowSorting="true" :allowFiltering="true"
+      :allowGrouping="true" :allowExcelExport="true" :allowPdfExport="true" :showColumnChooser="true"
+      :editSettings="editSettings" :toolbar="toolbar" :filterSettings="filterSettings"
+      :selectionSettings="selectionSettings" :load="load" :toolbarClick="toolbarClick">
+      <e-columns>
+        <e-column field="OrderID" headerText="Order ID" width="120" textAlign="Right" :isPrimaryKey="true"></e-column>
+        <e-column field="CustomerID" headerText="Customer Name" width="160" :validationRules="customeridrules"></e-column>
+        <e-column field="Freight" headerText="Freight" width="150" format="C2" textAlign="Right" editType="numericedit"></e-column>
+        <e-column field="OrderDate" headerText="Order Date" width="200" :format="dateFormat" textAlign="Right" editType="datepickeredit"></e-column>
+        <e-column field="ShipCountry" headerText="Ship Country" width="150" editType="dropdownedit"></e-column>
+      </e-columns>
+    </ejs-grid>
+  </div>
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, VirtualScroll } from '@syncfusion/ej2-vue-grids';
-import { provide } from 'vue';
+import { provide, ref } from "vue";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, Filter, Sort, Edit, Toolbar, Page, ColumnChooser, Group, ExcelExport, PdfExport } from "@syncfusion/ej2-vue-grids";
+import { data } from "./datasource.js";
 
-const data = ref(generateLargeDataset(10000));
+const grid = ref(null);
+const customeridrules = { required: true };
+const dateFormat = { type: "dateTime", format: "M/d/y hh:mm a" };
+const editSettings = { allowAdding: true, allowEditing: true, allowDeleting: true, mode: "Dialog" };
+const toolbar = ["Add", "Edit", "Delete", "Update", "Cancel", "Search", "ColumnChooser", "ExcelExport", "PdfExport"];
+const filterSettings = { type: "Excel" };
+const selectionSettings = { type: "Multiple" };
 
-const generateLargeDataset = (count) => {
-  const result = [];
-  for (let i = 1; i <= count; i++) {
-    result.push({
-      OrderID: 10247 + i,
-      CustomerID: ['VINET', 'TOMSP', 'HANAR'][i % 3],
-      Freight: Math.random() * 500,
-      OrderDate: new Date(2023, Math.floor(i / 100) % 12, (i % 28) + 1)
-    });
+const load = () => {
+  grid.value.ej2Instances.adaptiveDlgTarget = document.getElementsByClassName("e-mobile-content")[0];
+};
+const toolbarClick = (args) => {
+  switch (args.item.id) {
+    case "Grid_pdfexport":
+      grid.value.pdfExport();
+      break;
+    case "Grid_excelexport":
+      grid.value.excelExport();
+      break;
   }
-  return result;
 };
-
-provide('grid', [VirtualScroll]);
+provide("grid", [Filter, Sort, Edit, Toolbar, Page, ColumnChooser, Group, ExcelExport, PdfExport]);
 </script>
 ```
 
-Combines:
-- Adaptive rendering (Details mode on mobile)
-- Virtual scrolling (renders only visible rows)
-- Supports large datasets (10k+ rows)
-- Smooth touch scrolling on mobile
+Options API: put `load` and `toolbarClick` in `methods`. Call `this.$refs.grid.pdfExport()` and `this.$refs.grid.excelExport()` in `toolbarClick`.
 
-## Mobile Device Handling
+## Related References
 
-### Detect and Adjust for Mobile
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="isMobile ? 'Details' : 'Grid'"
-    :allowPaging="true"
-    :pageSettings="pageSettings">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-      <e-column field="OrderDate" headerText="Order Date" type="date" format="yMd" width="130"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-
-const isMobile = ref(false);
-const pageSettings = ref({ pageSize: 5 });
-
-const checkMobile = () => {
-  isMobile.value = window.innerWidth < 768;
-};
-
-onMounted(() => {
-  checkMobile();
-  window.addEventListener('resize', checkMobile);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('resize', checkMobile);
-});
-</script>
-```
-
-Programmatically detect screen size and adjust rendering mode.
-
-### Touch-Friendly Interactive Buttons
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :allowSelection="true"
-    :selectionSettings="selectionSettings"
-    :recordClick="onRecordClick">
-    <e-columns>
-      <e-column type="checkbox" width="50"></e-column>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref } from 'vue';
-
-const selectionSettings = ref({ type: 'Multiple', mode: 'Cell' });
-
-const onRecordClick = (args) => {
-  console.log('Row selected:', args.rowData);
-};
-</script>
-```
-
-## Responsive Columns
-
-### Hide Columns on Small Screens
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :columnSelected="onColumnSelected">
-    <e-columns>
-      <!-- Always visible -->
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer" width="120"></e-column>
-      
-      <!-- Hidden on mobile, shown on desktop -->
-      <e-column 
-        field="ShipAddress" 
-        headerText="Address" 
-        width="150"
-        :hideAtMedia="'(max-width: 768px)'">
-      </e-column>
-      
-      <e-column 
-        field="ShipCity" 
-        headerText="City" 
-        width="120"
-        :hideAtMedia="'(max-width: 768px)'">
-      </e-column>
-      
-      <e-column 
-        field="OrderDate" 
-        headerText="Date" 
-        type="date"
-        format="yMd"
-        width="130"
-        :hideAtMedia="'(max-width: 1024px)'">
-      </e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref } from 'vue';
-
-const onColumnSelected = (args) => {
-  console.log('Column visibility changed');
-};
-</script>
-```
-
-Automatically hides columns based on media queries:
-- Keeps essential columns for mobile (Order ID, Customer)
-- Shows detailed columns on tablets/desktops
-- Smooth responsive behavior
-
-### Variable Column Widths
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true">
-    <e-columns>
-      <!-- Wide on desktop, narrower on mobile -->
-      <e-column 
-        field="OrderID" 
-        headerText="Order ID" 
-        :width="isMobile ? '50px' : '100px'">
-      </e-column>
-      
-      <e-column 
-        field="CustomerID" 
-        headerText="Customer" 
-        :width="isMobile ? '80px' : '120px'">
-      </e-column>
-      
-      <e-column 
-        field="Freight" 
-        headerText="Freight" 
-        type="number"
-        format="C2"
-        :width="isMobile ? '70px' : '100px'">
-      </e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref, onMounted } from 'vue';
-
-const isMobile = ref(false);
-
-onMounted(() => {
-  const checkWidth = () => {
-    isMobile.value = window.innerWidth < 768;
-  };
-  
-  checkWidth();
-  window.addEventListener('resize', checkWidth);
-});
-</script>
-```
-
-## Adaptive Detail Templates
-
-### Custom Detail Template for Adaptive Mode
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Details'"
-    :detailTemplate="detailTemplate">
-    <e-columns>
-      <e-column type="expand" width="50"></e-column>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer ID" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-    
-    <template v-slot:detailTemplate="{ data }">
-      <div class="adaptive-detail">
-        <div class="detail-section">
-          <h5>Order #{{ data.OrderID }}</h5>
-          <p>Customer: <strong>{{ data.CustomerID }}</strong></p>
-          <p>Amount: <strong>${{ data.Freight }}</strong></p>
-        </div>
-        
-        <div class="detail-section">
-          <h6>Shipping Details</h6>
-          <p>{{ data.ShipAddress }}</p>
-          <p>{{ data.ShipCity }}, {{ data.ShipCountry }}</p>
-        </div>
-        
-        <div class="detail-actions">
-          <button @click="viewDetails(data)">View Details</button>
-          <button @click="editOrder(data)">Edit</button>
-        </div>
-      </div>
-    </template>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref } from 'vue';
-
-const viewDetails = (order) => {
-  console.log('View details for:', order.OrderID);
-};
-
-const editOrder = (order) => {
-  console.log('Edit order:', order.OrderID);
-};
-</script>
-
-<style scoped>
-.adaptive-detail {
-  padding: 15px;
-  background: #f9f9f9;
-  border-radius: 4px;
-}
-
-.detail-section {
-  margin-bottom: 15px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #ddd;
-}
-
-.detail-section h5 {
-  margin: 0 0 10px 0;
-  color: #333;
-}
-
-.detail-section p {
-  margin: 5px 0;
-  color: #666;
-}
-
-.detail-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 15px;
-}
-
-.detail-actions button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  background: #007bff;
-  color: white;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.detail-actions button:hover {
-  background: #0056b3;
-}
-</style>
-```
-
-### Responsive Detail Card Layout
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Details'">
-    <e-columns>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-      <e-column field="OrderDate" headerText="Date" type="date" format="yMd" width="130"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<style scoped>
-/* Adaptive detail row card styling */
-:deep(.e-adaptive-detail-row) {
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-}
-
-:deep(.e-adaptive-detail-row .e-adaptive-field-label) {
-  font-weight: 600;
-  color: #333;
-  min-width: 120px;
-}
-
-:deep(.e-adaptive-detail-row .e-adaptive-field-value) {
-  color: #666;
-}
-
-/* Enhanced spacing for mobile */
-@media (max-width: 768px) {
-  :deep(.e-adaptive-detail-row) {
-    padding: 20px 15px;
-  }
-  
-  :deep(.e-adaptive-detail-row .e-adaptive-field) {
-    margin-bottom: 12px;
-  }
-}
-</style>
-```
-
-### Combining Adaptive with Toolbar
-```vue
-<template>
-  <ejs-grid 
-    :dataSource="data"
-    :enableAdaptiveUI="true"
-    :rowRenderingMode="'Details'"
-    :toolbar="toolbar"
-    :toolbarClick="onToolbarClick">
-    <e-columns>
-      <e-column type="checkbox" width="50"></e-column>
-      <e-column field="OrderID" headerText="Order ID" width="100"></e-column>
-      <e-column field="CustomerID" headerText="Customer" width="120"></e-column>
-      <e-column field="Freight" headerText="Freight" type="number" format="C2" width="100"></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-
-<script setup>
-import { ref } from 'vue';
-
-const toolbar = ref(['Add', 'Edit', 'Delete', 'Search']);
-
-const onToolbarClick = (args) => {
-  console.log('Toolbar action:', args.item.text);
-};
-</script>
-```
-
-Toolbar items adapt to mobile display with compact layout.
-
+- [rows.md](rows.md) for row templates and row styling
+- [columns.md](columns.md) for `hideAtMedia` on columns
+- [selection.md](selection.md) for row selection
+- [module.md](module.md) for the modules to inject
+</content>

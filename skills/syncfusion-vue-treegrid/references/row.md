@@ -316,15 +316,67 @@ provide('treegrid', [RowDD]);
 
 <script setup>
 import { provide } from 'vue';
-import { RowDD } from '@syncfusion/ej2-vue-treegrid';
+import { RowDD, Selection } from '@syncfusion/ej2-vue-treegrid';
 import { sampleData } from './datasource.js';
 
 const sourceData = sampleData;
 const destData = [];
 
-provide('treegrid', [RowDD]);
+provide('treegrid', [RowDD, Selection]);
 </script>
 ```
+
+### Drag and Drop Between Multiple TreeGrids
+
+`rowDropSettings.targetID` accepts a single ID string or an array of IDs. Use an array to drop rows into several grids.
+
+- Every grid that takes part sets `allowRowDragAndDrop: true` and `selectionSettings: { type: 'Multiple' }`.
+- Inject `RowDD` and `Selection` (the doc's multi-grid example does this).
+- Set `isPrimaryKey: true` on a column in every grid.
+- The array form is shown with two grids here. The doc's own sample uses more grids; not verified.
+
+```vue
+<template>
+  <div style="display: flex; gap: 16px;">
+    <ejs-treegrid id="TreeGrid" :dataSource="dataA" :allowRowDragAndDrop="true" :treeColumnIndex="1"
+      childMapping="subtasks" :rowDropSettings="{ targetID: ['DestTree'] }"
+      :selectionSettings="{ type: 'Multiple' }" height="315">
+      <e-columns>
+        <e-column field="taskID" headerText="Task ID" :isPrimaryKey="true" width="120"></e-column>
+        <e-column field="taskName" headerText="Task Name" width="220"></e-column>
+      </e-columns>
+    </ejs-treegrid>
+    <ejs-treegrid id="DestTree" :dataSource="dataB" :allowRowDragAndDrop="true" :treeColumnIndex="1"
+      childMapping="subtasks" :rowDropSettings="{ targetID: ['TreeGrid'] }"
+      :selectionSettings="{ type: 'Multiple' }" height="315">
+      <e-columns>
+        <e-column field="taskID" headerText="Task ID" :isPrimaryKey="true" width="120"></e-column>
+        <e-column field="taskName" headerText="Task Name" width="220"></e-column>
+      </e-columns>
+    </ejs-treegrid>
+  </div>
+</template>
+
+<script setup>
+import { provide } from 'vue';
+import { TreeGridComponent as EjsTreegrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, RowDD, Selection } from '@syncfusion/ej2-vue-treegrid';
+
+// Inject RowDD and Selection once for all grids on this page
+provide('treegrid', [RowDD, Selection]);
+</script>
+```
+
+### Row Drag and Drop Requirements and Events
+
+- **Selection** must be enabled. Use `selectionSettings: { type: 'Multiple' }` to drag several rows.
+- **isPrimaryKey** is required on a column so rows can be identified.
+- **Drop positions:** a row can be dropped `above`, `below`, or as a `child` of the target row.
+- **Events:**
+  - `rowDragStartHelper`: fires before the drag helper is created
+  - `rowDragStart`: fires when the drag starts
+  - `rowDrag`: fires while the row is dragged
+  - `rowDrop`: fires when the row is dropped
+- **Prevent a row becoming a child:** in the `rowDrop` handler, set `args.cancel = true` when the drop is on the middle segment, then call `reorderRows([fromIndex], dropIndex, 'above')` to place the row yourself.
 
 ## Indent and Outdent Rows
 
@@ -488,6 +540,8 @@ provide('treegrid', []);
 ```
 
 ### Row Spanning Limitations
+
+- The `updateCell` method does not support row spanning.
 
 **NOT compatible with:**
 - Virtual scrolling

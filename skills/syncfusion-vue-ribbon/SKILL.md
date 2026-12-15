@@ -72,6 +72,7 @@ The Syncfusion Vue Ribbon component provides a modern, Office-style command inte
 - Layout switcher visibility
 - Overflow popup handling
 - Group overflow with `enableGroupOverflow`
+- Overflow priority for items (`overflowPriority`, `RibbonOverflowPriority` values, overflow/restore order, group `priority` difference) — see references/layouts-and-resizing.md
 
 ### File Menu
 📄 **Read:** [references/file-menu.md](references/file-menu.md)

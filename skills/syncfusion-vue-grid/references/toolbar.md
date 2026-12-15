@@ -47,6 +47,10 @@ provide('grid', [Toolbar]);
 
 ## Built-in Toolbar Items
 
+The `toolbar` property takes built-in item strings or `ItemModel` objects. Inject the **Toolbar** module. Add `Edit`, `Group`, `PdfExport`, `ExcelExport` too when items need them. A string that is not built-in is treated as a custom item. Item ids are the grid id plus `_` plus the item name (for example `Grid_Add`). `Expand` and `Collapse` in the examples below are not in the built-in list.
+
+Options API: use `provide: { grid: [Toolbar] }` and `this.$refs.grid.ej2Instances`.
+
 The Grid supports the following built-in toolbar items as strings:
 
 - **Add** - Adds a new row to the Grid
@@ -122,7 +126,12 @@ const toolbarClick = (args) => {
 </script>
 ```
 
+### Cancel or change a built-in item
+Use `toolbarClick`. Set `args.cancel = true` to stop the default action, then do your own, for example `grid.value.addRecord(newRecord)` when `args.item.text === 'Add'`.
+
 ### Custom Toolbar Item Properties
+
+Custom items default to the left. `align` values: Left, Center, Right. Use `template` (an element selector such as `'#toolbar-template'`) to embed a component.
 
 - **text** - Display text for the item
 - **tooltipText** - Tooltip text shown on hover
@@ -154,8 +163,8 @@ const grid = ref(null);
 const toolbar = ['Print', 'Search'];
 
 const created = () => {
-  let toolbar = document.querySelector('.e-toolbar');
-  document.querySelector('.e-gridcontent').parentElement.appendChild(toolbar);
+  const el = grid.value.ej2Instances.element;
+  el.appendChild(el.querySelector('.e-toolbar'));
 };
 </script>
 ```
@@ -328,3 +337,43 @@ const onChange = (event) => {
 };
 </script>
 ```
+
+
+## Whole-Toolbar Template (`toolbarTemplate`)
+
+Use `toolbarTemplate` to replace the toolbar with your own component. It is a function returning `{ template: <component> }`, built with `createApp().component(...)`. Inject `Toolbar`. Handle actions in your own handlers (for the `ejs-toolbar`, use its `clicked` event and `args.originalEvent.target.closest('button')`).
+
+```js
+import { createApp } from 'vue';
+import { ToolbarComponent } from '@syncfusion/ej2-vue-navigations';
+const app = createApp();
+const toolbar = () => ({
+  template: app.component('custom-toolbar', {
+    components: { 'ejs-toolbar': ToolbarComponent },
+    template: `<ejs-toolbar :clicked='clickHandler'><e-items>
+      <e-item id="collapse" text="Collapse All" prefixIcon="e-chevron-up icon"></e-item>
+    </e-items></ejs-toolbar>`,
+    methods: { clickHandler(args) { /* use the grid ref here */ } }
+  })
+});
+// <ejs-grid :toolbarTemplate="toolbar"> ... provide('grid', [Toolbar, Group])
+```
+
+Patterns shown in the docs:
+- Image plus Button in `ejs-toolbar` (`ejs-button` `v-on:click`); call `addRecord()` and `deleteRecord(getSelectedRecords()[0])`.
+- `ejs-dropdownlist` with `change`: `endEdit()`, `startEdit()`, `deleteRecord(selected)`.
+- Buttons calling `excelExport()`, `pdfExport()`, `print()`. Set `allowExcelExport`/`allowPdfExport` and inject `ExcelExport`, `PdfExport`.
+- In Options API, get the grid with `document.getElementById('Grid').ej2_instances[0]`, so set the grid `id`.
+
+## Methods and Caveats
+
+| Item | Note |
+| --- | --- |
+| `toolbarModule.enableItems(ids, bool)` | Enable or disable items by id (for example `Grid_Add`) |
+| `created` event | Used to move the toolbar to the bottom |
+| `grid.search(value)` | Called from a template component |
+
+- Hide-text CSS in the docs also works as `.e-toolbar .e-tbar-btn-text`.
+- Root element style: `.e-grid .e-toolbar-items { background-color: #deecf9; }`.
+- Button style: `.e-grid .e-toolbar .e-btn { background-color: #deecf9; }`.
+- Docs also link forum posts on `overflowMode` and toolbar at both top and bottom.

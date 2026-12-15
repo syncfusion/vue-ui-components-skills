@@ -22,6 +22,19 @@ Use this reference when you need to:
 
 ## Enable Context Menu
 
+Set `contextMenuItems` and inject the **ContextMenu** module with `provide('grid', [ContextMenu])`. Do not use `ColumnMenu` for this. The menu opens on right-click in the header, content or pager. Also inject the modules each item needs: `Page`, `Resize`, `Sort`, `Group`, `Edit`, `PdfExport`, `ExcelExport`. Enable matching props like `allowPaging`, `allowSorting`, `allowGrouping`, `allowPdfExport`, `allowExcelExport` and `editSettings`.
+
+Options API: use `provide: { grid: [ContextMenu, ...] }` and `$refs.grid.ej2Instances` for the instance.
+
+| Property / method / event | Purpose |
+| --- | --- |
+| `contextMenuItems` | Default item strings, or `contextMenuItemModel` objects |
+| `contextMenuClick` | Event for clicks on items (use `args.item.id`) |
+| `contextMenuModule.contextMenu.enableItems(items, bool)` | Enable or disable items |
+| `contextMenuModule.contextMenu.showItems(items)` / `hideItems(items)` | Show or hide items |
+| `contextMenuModule.contextMenu.open(top, left)` | Open the menu in code |
+| `grid.copy(true)` | Copy selected rows with headers |
+
 ### Basic Context Menu
 ```vue
 <template>
@@ -37,19 +50,19 @@ Use this reference when you need to:
 </template>
 
 <script setup>
-import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, ColumnMenu } from "@syncfusion/ej2-vue-grids";
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, ContextMenu } from "@syncfusion/ej2-vue-grids";
 import { provide } from 'vue';
 
 const contextMenuItems = ['Copy', 'ExcelExport', 'PdfExport'];
 
-provide('grid', [ColumnMenu]);
+provide('grid', [ContextMenu]);
 </script>
 ```
 
 ## Left Click Context Menu
 
 ### Show Context Menu on Left Click
-Display context menu on left mouse click instead of right click:
+Display context menu on left mouse click instead of right click. Set the inner menu's `beforeOpen` in `created`, cancel right-click (`which === 3`), then call `contextMenu.open(pageY, pageX)` from the grid click handler. In the docs the click handler is `v-on:click`. Keep the saved event in a `let`, not a `const`:
 
 ```vue
 <template>
@@ -90,6 +103,7 @@ const onGridCreated = () => {
     // Prevent right-click from opening menu
     if (args.event && args.event.which === 3) args.cancel = true;
     args.event = clickEvent;
+    gridRef.value.ej2Instances.contextMenuModule.contextMenuBeforeOpen(args);
   };
 };
 
@@ -160,6 +174,7 @@ provide('grid', [ContextMenu, Edit]);
 ## Show/Hide Menu Items
 
 ### Show or Hide Context Menu Items
+The names passed to `showItems`/`hideItems`/`enableItems` must match the item text. The docs example passes `'Edit Record'` and `'Delete Record'`, so use the real item text in your menu.
 Use `showItems()` and `hideItems()` methods:
 
 ```vue
@@ -232,7 +247,7 @@ Right-click on grid data to access:
 - **Delete** - Delete selected row
 - **Save** - Save changes
 - **Cancel** - Cancel edit
-- **Copy** - Copy cell/row content
+- **Copy** - Copy the selected records to the clipboard
 - **PdfExport** - Export to PDF
 - **ExcelExport** - Export to Excel
 - **CsvExport** - Export to CSV
@@ -248,7 +263,6 @@ Right-click on pager to access:
 ```javascript
 const contextMenuItems = [
   'Copy',          // Copy cell/row content
-  'CopyHeader',    // Copy column header
   'ExcelExport',   // Export to Excel
   'PdfExport',     // Export to PDF
   'CsvExport',     // Export to CSV
@@ -260,6 +274,8 @@ const contextMenuItems = [
 ```
 
 ## Custom Menu Items
+
+Define `contextMenuItems` as `contextMenuItemModel` objects (`text`, `id`, `target`). Set `target` (for example `'.e-content'`) to show an item only in that area. Handle the action in `contextMenuClick`. Custom and default items can be mixed in one array. Example from the docs: `{ text: 'Copy with headers', target: '.e-content', id: 'copywithheader' }` then `grid.value.copy(true)`.
 
 ### Add Custom Context Menu
 ```vue
@@ -276,19 +292,19 @@ const contextMenuItems = [
 </template>
 
 <script setup>
-import { ColumnMenu } from "@syncfusion/ej2-vue-grids";
+import { ContextMenu } from "@syncfusion/ej2-vue-grids";
 import { provide } from 'vue';
 
 const contextMenuItems = [
   'Copy',
   { 
     text: 'Send Email',
-    target: '.e-grid',
+    target: '.e-content',
     id: 'grid_sendemail'
   },
   { 
     text: 'Print Record',
-    target: '.e-grid',
+    target: '.e-content',
     id: 'grid_print'
   },
   'ExcelExport'
@@ -296,17 +312,19 @@ const contextMenuItems = [
 
 const handleContextMenuClick = (args) => {
   if (args.item.id === 'grid_sendemail') {
-    console.log('Send email for:', args.rowData);
+    console.log('Send email');
   } else if (args.item.id === 'grid_print') {
-    console.log('Print:', args.rowData);
+    console.log('Print');
   }
 };
 
-provide('grid', [ColumnMenu]);
+provide('grid', [ContextMenu]);
 </script>
 ```
 
 ## Menu Events
+
+> `args.rowData` is not shown in the docs. The docs read `args.item.id` and call grid methods such as `grid.copy(true)`.
 
 ### Context Menu Click Event
 ```vue
@@ -322,18 +340,14 @@ provide('grid', [ColumnMenu]);
 <script setup>
 const handleMenuClick = (args) => {
   console.log('Menu item:', args.item.text);
-  console.log('Row data:', args.rowData);
   console.log('Target:', args.target);
 };
 </script>
 ```
 
 ### Before Context Menu Open
-```javascript
-gridInstance.addEventListener('beforeOpenContextMenu', (args) => {
-  console.log('Context menu opening');
-});
-```
+The docs do not list a Grid-level event for this. For the left-click pattern they set the inner menu's `beforeOpen` in `created`:
+`grid.contextMenuModule.contextMenu.beforeOpen = (args) => { ... }`.
 
 ## Practical Example
 
@@ -354,14 +368,13 @@ gridInstance.addEventListener('beforeOpenContextMenu', (args) => {
 
 <script setup>
 import { ref } from 'vue';
-import { ColumnMenu } from "@syncfusion/ej2-vue-grids";
+import { ContextMenu } from "@syncfusion/ej2-vue-grids";
 import { provide } from 'vue';
 
 const gridRef = ref(null);
 
 const contextMenuItems = [
   'Copy',
-  'CopyHeader',
   { type: 'Separator' },
   { 
     text: 'View Details',
@@ -378,12 +391,12 @@ const contextMenuItems = [
 
 const handleContextMenuClick = (args) => {
   if (args.item.id === 'view_details') {
-    console.log('View details:', args.rowData);
+    console.log('View details');
   } else if (args.item.id === 'export_record') {
-    console.log('Export:', args.rowData);
+    console.log('Export');
   }
 };
 
-provide('grid', [ColumnMenu]);
+provide('grid', [ContextMenu]);
 </script>
 ```

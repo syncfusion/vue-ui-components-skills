@@ -228,6 +228,13 @@ Navigate to the reference that matches your current task:
 - Language-specific formatting
 - Culture-specific patterns
 
+#### Search Navigation
+📄 **Read:** [references/datepicker-search-navigation.md](references/datepicker-search-navigation.md)
+- `:enableSearchNavigation` to open the popup and navigate to a typed date
+- `:searchNavigationDelay` debounce (0 to 5000 ms, default 200)
+- `@searchNavigating` (cancellable) and `@searchNavigated` events
+- Parsing rules, out-of-range boundaries, Enter, Escape and Down Arrow behaviour
+
 ---
 
 ## DateRangePicker
@@ -382,6 +389,7 @@ const onChange = (args) => {
 - **Step intervals:** use `:step` prop to control minute/second intervals.
 - **Min/Max time:** use `:min` and `:max` to constrain valid times per day.
 - **Readonly:** use `:readonly="true"` for display-only mode.
+- **Search navigation:** use `:enableSearchNavigation="true"` so typing a date and time moves the calendar to it. The value changes only on commit. See [datetimepicker-search-navigation.md](references/datetimepicker-search-navigation.md).
 
 ### References
 
@@ -435,6 +443,12 @@ Navigate to the reference that matches your current task:
 - Date range + time constraints
 - Preset date-time selections
 - Complex state management
+
+#### Search Navigation
+📄 **Read:** [references/datetimepicker-search-navigation.md](references/datetimepicker-search-navigation.md)
+- Type a date and time to navigate the calendar
+- `:enableSearchNavigation` and `:searchNavigationDelay`
+- `@searchNavigating` (cancellable) and `@searchNavigated` events
 
 #### Accessibility
 📄 **Read:** [references/datetimepicker-accessibility.md](references/datetimepicker-accessibility.md)

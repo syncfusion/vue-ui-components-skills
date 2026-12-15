@@ -12,7 +12,7 @@
 | `:enabled` | boolean | true | Enable component |
 | `:height` | string | "auto" | List height |
 | `:cssClass` | string | "" | Custom CSS class |
-| `:enableVirtualization` | boolean | false | Virtual scrolling |
+| `:enableVirtualization` | boolean | false | Virtual scrolling. Works only with a fixed `height`, and needs `VirtualScroll` provided as `provide('listbox', [VirtualScroll])`. |
 | `:enableRtl` | boolean | false | Enable RTL |
 | `:locale` | string | "en" | Locale |
 

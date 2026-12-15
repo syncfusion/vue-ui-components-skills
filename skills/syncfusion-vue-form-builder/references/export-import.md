@@ -82,3 +82,13 @@ const schema = ref({
 ```
 
 The Options API uses the same schema under `data()` and binds it with `:schema="schema"`.
+
+Import a complete schema, including `properties`, `layout`, and `settings`, to continue editing the entire form. File upload is disabled by default; bind `:enableFileUploadImport="true"` to enable it:
+
+```html
+<template>
+  <ejs-formbuilder :enableFileUploadImport="true" :schema="schema"></ejs-formbuilder>
+</template>
+```
+
+The import flow validates JSON and schema before applying the changes. Invalid input is rejected and the current form remains available. When importing page, matrix, or dynamic panel structures, preserve the complete layout and property references; see [Interactive Design Features](interactive-design-features.md) and [Matrix and Dynamic Panel](matrix-and-dynamic-panel.md).

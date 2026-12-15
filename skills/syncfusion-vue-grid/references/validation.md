@@ -10,6 +10,9 @@
 - [Custom Validation Based on Dropdown Change](#custom-validation-based-on-dropdown-change)
 - [Dynamically Add or Remove Validation Rules](#dynamically-add-or-remove-validation-rules)
 - [Prevent Duplicate Rows](#prevent-duplicate-rows)
+- [Custom Validation for Numeric Column](#custom-validation-for-numeric-column)
+- [Change Error Message Position](#change-error-message-position)
+- [Custom Error Message on CRUD Failure](#custom-error-message-on-crud-failure)
 
 ## When to Use
 
@@ -120,19 +123,76 @@ const orderIDRules = {
   required: true,
   min: [
     (args) => {
-      return grid.dataSource.every((data) => data['OrderID'] + '' !== args['value']);
+      return grid.value.ej2Instances.dataSource.every((data) => data['OrderID'] + '' !== args['value']);
     }, 'The entered value already exists in the primary key column OrderID. Please enter a unique value.'
   ]
 };
 
 const actionBegin = function (args) {
-  const formObj = grid.editModule.formObj;
+  const formObj = grid.value.ej2Instances.editModule.formObj;
   if (args.requestType === 'save') {
     formObj.addRules('OrderID', orderIDRules);
-    if (formObj.validate()) {
+    // validate() returns true when the form is valid, so cancel when it is NOT valid
+    if (!formObj.validate()) {
       args.cancel = true;
     }
     formObj.removeRules('OrderID');
   }
 };
 ```
+
+For server-side checks, call `grid.editModule.formObj.validate()` in the fetch success handler to show the tooltip.
+
+## Custom Validation for Numeric Column
+
+Re-validate while typing: call the form validator from the editor `change` event (edit params). Keep the form from `actionComplete`.
+
+```javascript
+let formElement;
+const onActionComplete = (args) => {
+  if (args.requestType === 'beginEdit' || args.requestType === 'add') formElement = args.form;
+};
+const edit = { params: { change: () => { if (formElement) formElement['ej2_instances'][0].validate(); } } };
+// <e-column field="Freight" editType="numericedit" :validationRules="freightRules" :edit="edit">
+```
+
+## Change Error Message Position
+
+In `actionComplete` (beginEdit/add), override `formObj.customPlacement`. Import `getObject` from `@syncfusion/ej2-vue-grids` and reuse the default `valErrorPlacement`.
+
+```javascript
+const actionComplete = (args) => {
+  if (args.requestType === 'beginEdit' || args.requestType === 'add') {
+    const editModule = grid.value.ej2Instances.editModule;
+    const valueError = getObject('valErrorPlacement', editModule).bind(editModule);
+    editModule.formObj.customPlacement = (input, error) => {
+      valueError(input, error);
+      const element = document.getElementById(input.name + '_Error');
+      const pos = document.querySelector('#' + input.name).getBoundingClientRect();
+      element.style.position = 'fixed';
+      element.style.left = (pos.left - element.offsetWidth - 16) + 'px';
+      element.style.top = pos.top + 'px';
+    };
+  }
+};
+```
+
+The doc sample uses Dialog mode and adjusts `.e-gridform .e-arrow-tip.e-tip-top` in CSS.
+
+## Custom Error Message on CRUD Failure
+
+Use the `actionFailure` event to read the server message (for example a `UrlAdaptor` DataManager with `insertUrl`, `updateUrl`, `removeUrl`).
+
+```javascript
+const actionFailure = (args) => {
+  args.error?.[0]?.error?.json().then((d) => { statusMessage.value = d.message; })
+    .catch(() => { statusMessage.value = 'Error occurred, but message could not be retrieved.'; });
+};
+```
+
+The server returns a 400 body such as `{ message: '...' }`. Show `statusMessage` in the template.
+
+## Notes
+
+- `validationRules` uses the Form Validator. A rule can be `[function, 'message']`.
+- Remove rules with `formObj.removeRules('Field')`.

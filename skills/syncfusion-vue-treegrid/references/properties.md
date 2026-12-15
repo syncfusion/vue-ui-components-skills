@@ -99,12 +99,12 @@ The TreeGrid component exposes a comprehensive set of properties that allow you 
 | **filterSettings** | FilterSettingsModel | type, mode, columns, operators | [Filtering](./filtering.md) |
 | **sortSettings** | SortSettingsModel | columns | [Sorting](./sorting.md) |
 | **pageSettings** | PageSettingsModel | currentPage, pageSize, pageCount | [Paging](./paging.md) |
-| **selectionSettings** | SelectionSettingsModel | mode, type, cellSelectionMode | [Selection](./selection-and-interaction.md) |
+| **selectionSettings** | SelectionSettingsModel | mode, type, cellSelectionMode | [Selection](./selection.md) |
 | **searchSettings** | SearchSettingsModel | fields, operators | [Searching](./searching.md) |
 | **columnChooserSettings** | ColumnChooserSettingsModel | columnChooserOperator | [Column Chooser](./column-chooser.md) |
 | **textWrapSettings** | TextWrapSettingsModel | wrapMode | [Styling](./styling-and-appearance.md) |
-| **rowDropSettings** | RowDropSettingsModel | targetID | [Row Drag Drop](./row-drag-drop.md) |
-| **loadingIndicator** | LoadingIndicatorModel | indicatorType | [Performance](./performance.md) |
+| **rowDropSettings** | RowDropSettingsModel | targetID | [Row Drag Drop](./row.md) |
+| **loadingIndicator** | LoadingIndicatorModel | indicatorType | [Loading Animation](./loading-animation.md) |
 | **infiniteScrollSettings** | InfiniteScrollSettingsModel | enableCache, maxBlocks, initialBlocks | [Infinite Scrolling](./infinite-scrolling.md) |
 
 ---

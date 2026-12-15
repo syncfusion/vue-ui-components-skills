@@ -17,6 +17,22 @@ Use this reference when you need to:
 - Meet WCAG accessibility standards
 - Provide keyboard alternatives for all grid actions
 
+## Compliance Summary
+
+| Criteria | Support |
+|---|---|
+| WCAG 2.2 | Partial |
+| Section 508 | Partial |
+| Screen reader | Yes |
+| Right-to-left | Yes |
+| Color contrast | Yes |
+| Mobile device | Yes |
+| Keyboard navigation | Partial |
+| Accessibility Checker validation | Partial |
+| Axe-core validation | Partial |
+
+The grid also follows ADA. "Partial" means some features do not meet the requirement.
+
 ## WAI-ARIA Attributes
 
 The Grid component follows WAI-ARIA patterns to meet accessibility standards. The following ARIA attributes are used throughout the Grid:
@@ -58,6 +74,18 @@ The Grid component follows WAI-ARIA patterns to meet accessibility standards. Th
 
 The Grid uses a two-table architecture for header and content to enhance accessibility. Roles and ARIA attributes are incorporated for both grid parent and child elements, though some limitations may exist with accessibility checker tools that do not affect screen reader readability.
 
+### Known Accessibility Checker Issues
+
+These come from the two-table layout. They do not affect screen reader output.
+- `aria-required-children`: shown with a plain grid, and with toolbar or grouping.
+- `color-contrast`: shown when the toolbar search item is on. Text contrast of 4.10 is below WCAG AA for 13px, weight 400.
+- Explicit ARIA role not valid for `<tr>`, `<th>`, `<td>` inside role `grid`.
+- Role `button` contains descendants with role `rowgroup`, which browsers ignore.
+- Content not within a landmark element.
+- Multiple `search` role elements do not have unique labels.
+- Role `grid` has no programmatically associated name.
+- Role `rowgroup` is not contained in or owned by `grid`, `table` or `treegrid`.
+
 ## Keyboard Navigation
 
 ### Pager Navigation
@@ -76,8 +104,6 @@ The Grid uses a two-table architecture for header and content to enhance accessi
 
 | Shortcut | Mac | Action |
 |----------|-----|--------|
-| Tab | Tab | Focus next element |
-| Shift + Tab | Shift + Tab | Focus previous element |
 | Home | Fn + Left Arrow | Move focus to first cell of focused row |
 | End | Fn + Right Arrow | Move focus to last cell of focused row |
 | Ctrl + Home | Command + Fn + Left | Move focus to first cell in grid |
@@ -129,6 +155,8 @@ The Grid uses a two-table architecture for header and content to enhance accessi
 
 ### Other Shortcuts
 
+> On Mac, Command and Control can be swapped. If swapped, use Command where Control is listed, and the reverse. For example, group with Command + Space, and expand groups with Ctrl + Down Arrow.
+
 | Shortcut | Mac | Action |
 |----------|-----|--------|
 | Ctrl + P | Command + P | Print grid |
@@ -141,6 +169,8 @@ The Grid uses a two-table architecture for header and content to enhance accessi
 | Shift + Enter | Shift + Enter | Clear column sorting |
 
 ## Preventing Default Key Behavior
+
+`keyPressed` fires on every key press. Set `args.cancel = true` to stop the default action. Options API: put `keyPressed` under `methods` and use `this.$refs.grid` instead of `grid.value`.
 
 ### Prevent Default Key Action Behavior
 
@@ -236,6 +266,24 @@ const keyPressed = function (e) {
         grid.value.groupColumn('CustomerID');
       }
       break;
+    // Stop the built-in actions for these keys
+    case 'enter':
+      e.preventDefault();
+      e.cancel = true;
+      grid.value.refreshColumns();
+      break;
+    case 'insert':
+    case 'delete':
+    case 'f2':
+      e.preventDefault();
+      e.cancel = true;
+      break;
+    case ' ':
+      if (e.ctrlKey) {
+        e.preventDefault();
+        e.cancel = true;
+      }
+      break;
     // Add more custom shortcuts as needed
   }
 };
@@ -251,3 +299,9 @@ provide('grid', [Group, Toolbar, Edit]);
 - **Ctrl + D** - Delete record
 - **Ctrl + A** - Select all rows
 - **Ctrl + G** - Group by column
+
+The sample also blocks the default actions of Ctrl + Space (grouping), Insert, F2, Delete and Enter. Modules injected: `Group`, `Toolbar`, `Edit`.
+
+## Ensuring Accessibility
+
+Syncfusion tests the grid with `accessibility-checker` and `axe-core` during automated tests. A live sample is at https://ej2.syncfusion.com/accessibility/grid.html. The docs sample injects `Page`, `Sort`, `Filter`, `Group`, `Aggregate`, `ColumnChooser`, `Toolbar`, `Edit`, `RowDD`, `Reorder`.

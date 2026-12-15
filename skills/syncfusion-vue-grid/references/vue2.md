@@ -153,7 +153,7 @@ provide: { grid: [Sort] }
 // Disable for specific column: <e-column field="OrderID" :allowSorting="false"></e-column>
 
 // Initial sort
-sortSettings: { columns: [{ field: 'OrderID', direction: 'Descending' }], initialSortDirection: 'Descending' }
+sortSettings: { columns: [{ field: 'OrderID', direction: 'Descending' }] }
 
 // Multi-column sort
 sortSettings: { columns: [{ field: 'CustomerID', direction: 'Ascending' }, { field: 'ShipCity', direction: 'Ascending' }], sortMode: 'Child' }

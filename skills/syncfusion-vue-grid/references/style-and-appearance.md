@@ -198,6 +198,87 @@ document.body.classList.add('e-bigger');
 
 The DataGrid provides flexible theme customization options to help align the control appearance with your application's design requirements. You can customize built-in themes either by overriding CSS variables or by creating customized themes.
 
+### Override Default CSS Classes
+
+Inspect the grid HTML in browser dev tools to find class names. Then override them in your CSS.
+
+```css
+.e-grid .e-headercell {
+  background-color: #333;
+  color: #fff;
+}
+```
+
+### Customize the Grid Header
+
+Three classes control the header. Header features (templates, alignment, wrap) are in [columns.md](columns.md#column-headers).
+
+```css
+/* Header root element. Also overrides the line between header and content */
+.e-grid .e-gridheader {
+  border: 2px solid green;
+}
+
+/* Header cell */
+.e-grid .e-headercell {
+  color: #ffffff;
+  background-color: #1ea8bd;
+}
+
+/* Div inside the header cell (header text) */
+.e-grid .e-headercelldiv {
+  font-size: 15px;
+  font-weight: bold;
+  color: darkblue;
+}
+```
+
+### Customize the Grid Root Element
+
+The `.e-grid` class is the root element. This sample sets the font and the row, selected row, alternate row and hover colors.
+
+```vue
+<template>
+  <ejs-grid :dataSource="data" :allowPaging="true" :pageSettings="pageSettings"
+    :selectionSettings="selectionOptions" height="272px">
+    <e-columns>
+      <e-column field="OrderID" headerText="Order ID" type="number" textAlign="Right" :isPrimaryKey="true" width="100"></e-column>
+      <e-column field="CustomerID" headerText="Customer ID" type="string" width="120"></e-column>
+      <e-column field="Freight" headerText="Freight" type="number" format="C2" textAlign="Right" width="100"></e-column>
+      <e-column field="ShipName" headerText="Ship Name" type="string" width="180"></e-column>
+    </e-columns>
+  </ejs-grid>
+</template>
+
+<script setup>
+import { provide } from 'vue';
+import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns, Page } from '@syncfusion/ej2-vue-grids';
+import { data } from './datasource.js';
+const pageSettings = { pageSize: 8 };
+const selectionOptions = { type: 'Multiple' };
+provide('grid', [Page]);
+</script>
+
+<style>
+@import "../node_modules/@syncfusion/ej2-material3-theme/styles/grid/index.css";
+.e-grid { font-family: cursive; }
+.e-grid .e-row:hover .e-rowcell { background-color: rgb(204, 229, 255) !important; }
+.e-grid .e-rowcell.e-selectionbackground { background-color: rgb(230, 230, 250); }
+.e-grid .e-row.e-altrow { background-color: rgb(150, 212, 212); }
+.e-grid .e-row { background-color: rgb(180, 180, 180); }
+</style>
+```
+
+Options API: register `ejs-grid`, `e-columns`, `e-column` in `components`, move values to `data()`, and use `provide: { grid: [Page] }`.
+
+### Theme Studio
+
+Use the Syncfusion Theme Studio (https://ej2.syncfusion.com/themestudio/?theme=material) to build a custom theme:
+1. Open Theme Studio.
+2. Pick the Grid control in the left panel.
+3. Change colors, typography and spacing.
+4. Download the CSS file and include it in your Vue project.
+
 ### Default CSS Override (CSS Variables)
 
 The DataGrid themes use CSS variables with the unified `--sf` naming convention. This ensures visual consistency, simple customization, and global updates. Centralized variables allow quick adjustments to colors, backgrounds, and borders across the grid.

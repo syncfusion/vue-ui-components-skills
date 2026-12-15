@@ -121,6 +121,47 @@ const data = new DataManager({
 });
 ```
 
+**CRUD URL properties (DataManager):**
+
+| Property | Purpose |
+|----------|---------|
+| `insertUrl` | URL for inserting new data. |
+| `removeUrl` | URL for removing data. |
+| `updateUrl` | URL for updating data. |
+| `crudUrl` | One URL for all CRUD operations. The server reads `action` (`insert`, `update`, `remove`). |
+| `batchUrl` | URL for batch editing. All changes go in one request. |
+
+The server receives a `CRUDModel<T>` with `action`, `keyColumn`, `key`, `value`, `added`, `changed`, `deleted` and `params`.
+
+```javascript
+// Single URL for all CRUD
+const data = new DataManager({ url: 'url', crudUrl: 'url/CrudUpdate', adaptor: new UrlAdaptor() });
+
+// Batch editing: set editSettings.mode = 'Batch' and inject Edit + Toolbar
+const batchData = new DataManager({ url: 'url', batchUrl: 'url/BatchUpdate', adaptor: new UrlAdaptor() });
+```
+
+**Notes:**
+- Inline (`Normal`) editing is the default mode. Set `isPrimaryKey` on one column, or CRUD acts on the wrong row.
+- Inject `Edit` and `Toolbar`, set `editSettings` and `toolbar` (for example `['Add', 'Update', 'Delete', 'Cancel', 'Search']`).
+- Enable CORS on the API when the client is on another origin.
+- Server data operations use the `Syncfusion.EJ2.AspNet.Core` package: `PerformSearching`, `PerformFiltering`, `PerformSorting`, `PerformSkip`, `PerformTake` of `QueryableOperation`, with `DataManagerRequest` (`Search`, `Where`, `Sorted`, `Skip`, `Take`). Return `{ result, count }`. Compute `count` before skip and take.
+
+**Foreign key column with UrlAdaptor:** give the column its own `DataManager` as `:dataSource`, plus `foreignKeyField` and `foreignKeyValue`. Inject `ForeignKey`.
+
+```vue
+<e-column field="CustomerID" headerText="Customer Name" foreignKeyValue="CustomerName"
+  foreignKeyField="CustomerID" :dataSource="customers"></e-column>
+<script setup>
+const customers = new DataManager({ url: 'url/Customers', adaptor: new UrlAdaptor() });
+provide('grid', [Page, Sort, Toolbar, Filter, ForeignKey]);
+</script>
+```
+
+- Filtering shows the text from `foreignKeyValue`, but the filter request uses the `foreignKeyField` value (for example `CustomerID`).
+- Searching queries the foreign data source first, then filters the main data by the matched field value.
+- To sort by the foreign key value, pass the foreign data source in the sorted query of `PerformSorting`. Without it, sorting uses the column field.
+
 **Server (ASP.NET Core) - GET:**
 ```csharp
 [HttpPost]
@@ -221,9 +262,17 @@ const data = new DataManager({
   insertUrl: 'url/Insert',
   updateUrl: 'url/Update',
   removeUrl: 'url/Remove',
+  batchUrl: 'url/BatchUpdate',   // batch editing
   adaptor: new ODataV4Adaptor(),
 });
 ```
+
+**Server notes:**
+- Install the `Microsoft.AspNetCore.OData` NuGet package. Register services with `AddOData(options => options.Count().Filter().OrderBy().SetMaxTop(null).AddRouteComponents("odata", modelBuilder.GetEdmModel()))`.
+- Search and filter need `.Filter()`. Sorting needs `.OrderBy()`. Paging uses `$skip` and `$top`, limited by `SetMaxTop`. Counting needs `.Count()`.
+- The controller needs `[EnableQuery]` on GET. CRUD uses GET, POST, PATCH, DELETE.
+- Custom URLs (`insertUrl`, `updateUrl`, `removeUrl`, `batchUrl`) need matching server routes.
+- Inline editing is the default. Set `isPrimaryKey` on one column for CRUD.
 
 **Auto-Formatted Queries:**
 - Filtering: `$filter=CustomerID eq 'VINET'`
@@ -269,28 +318,12 @@ const dataSource = new DataManager({
   </ejs-grid>
 </template>
 ```
-**Vue 3 (Composition API):**
-```vue
-<script setup>
-import { GridComponent as EjsGrid, ColumnDirective as EColumn, ColumnsDirective as EColumns } from "@syncfusion/ej2-vue-grids";
-import { DataManager, ODataV4Adaptor } from "@syncfusion/ej2-data";
+**Notes:**
+- The endpoint must understand OData-formatted queries (`$filter`, `$orderby`, `$skip`, `$top`) sent by the grid.
+- The `Get` action returns `Items` and `Count`. With paging it can return `result` and `count`.
+- CRUD: GET, POST (insert), PUT (update), DELETE. Set `isPrimaryKey` on one column. Inline editing is the default.
+- Enable CORS on the API when the client is on another origin.
 
-const dataSource = new DataManager({
-  url: 'url',
-  adaptor: new ODataV4Adaptor(),
-});
-</script>
-
-<template>
-  <ejs-grid :dataSource='dataSource'>
-    <e-columns>
-      <e-column field='OrderID' headerText='Order ID' width='120' textAlign='Right' isPrimaryKey="true"></e-column>
-      <e-column field='CustomerID' headerText='Customer ID' width='160'></e-column>
-      <e-column field='ShipCity' headerText='Ship City' width='150'></e-column>
-    </e-columns>
-  </ejs-grid>
-</template>
-```
 **Server Response Format:**
 ```json
 {
@@ -326,10 +359,28 @@ public object Get()
 
 Enables grid integration with GraphQL servers for maximum flexibility with custom queries/mutations.
 
+`GraphQLAdaptor` extends `UrlAdaptor`. The server must return `result` (the records), `count` (total records) and optionally `aggregates` (total aggregates).
+
 **GraphQL Schema:**
 ```graphql
 type Order { OrderID: Int!; CustomerID: String; Freight: Float; ShipCity: String }
-type ReturnType { result: [Order]; count: Int }
+type ReturnType { result: [Order]; count: Int; aggregates: String }
+
+input Sort { name: String, direction: String }
+input Aggregate { field: String!, type: String! }
+input DataManager {
+  skip: Int
+  take: Int
+  sorted: [Sort]
+  group: [String]
+  table: String
+  select: [String]
+  where: String
+  search: String
+  requiresCounts: Boolean
+  aggregates: [Aggregate]
+  params: String
+}
 
 type Query {
   getOrders(datamanager: DataManager): ReturnType
@@ -337,10 +388,30 @@ type Query {
 
 type Mutation {
   createOrder(value: OrderInput!): Order!
-  updateOrder(key: Int!, value: OrderInput): Order
-  deleteOrder(key: Int!): Order!
+  updateOrder(key: Int!, keyColumn: String, value: OrderInput): Order
+  deleteOrder(key: Int!, keyColumn: String, value: OrderInput): Order!
 }
 ```
+
+**DataManager input parameters (sent as a string):**
+
+| Parameter | Meaning |
+|-----------|---------|
+| `requiresCounts` | When `true`, the response includes the total count. |
+| `skip` | Records to skip. |
+| `take` | Records to take. |
+| `sorted` | Sorted column and direction. |
+| `where` | Filter column names and constraints. |
+| `group` | Grouped column names. |
+| `search` | Search data. |
+| `aggregates` | Aggregate data. |
+
+`DataUtil.processData(datamanager, OrderData)` (from `@syncfusion/ej2-data`) applies all of them in the resolver and returns `{ result, count }`. For manual handling use a `Query`: `JSON.parse` the `search`, `where` string, then `query.search(key, fields)`, `query.where(field, operator, value)`, `query.sortBy(name, direction)`, and `query.page(skip / take + 1, take)` (first page: `query.page(1, take)`).
+
+- Server setup in the docs: `npm i graphpack`, add `@syncfusion/ej2-data` as a dependency, put data in `src/db.js`, schema in `src/schema.graphql`, resolvers in `src/resolvers.js`.
+- Inject `Edit`, `Filter`, `Sort`, `Toolbar`, `Page` for the grid features you turn on. Set `isPrimaryKey` on one column for CRUD.
+- Delete and update mutations receive `key`, `keyColumn` and `value`.
+- Use `aggregates: 'getOrders.aggregates'` in the `response` map to read aggregates. (The doc sample writes `getOrder.aggregates`, which is a typo.)
 
 **Resolver Implementation:**
 ```javascript
@@ -379,8 +450,8 @@ const dataSource = new DataManager({
     query: `query getOrders($datamanager: DataManager) { getOrders(datamanager: $datamanager) { count, result { OrderID, CustomerID } } }`,
     getMutation: function(action) {
       if (action === 'insert') return `mutation CreateOrder($value: OrderInput!) { createOrder(value: $value) { OrderID } }`;
-      if (action === 'update') return `mutation UpdateOrder($key: Int!, $value: OrderInput) { updateOrder(key: $key, value: $value) { OrderID } }`;
-      if (action === 'delete') return `mutation DeleteOrder($key: Int!) { deleteOrder(key: $key) { OrderID } }`;
+      if (action === 'update') return `mutation UpdateOrder($key: Int!, $keyColumn: String, $value: OrderInput) { updateOrder(key: $key, keyColumn: $keyColumn, value: $value) { OrderID } }`;
+      if (action === 'delete') return `mutation DeleteOrder($key: Int!, $keyColumn: String, $value: OrderInput) { deleteOrder(key: $key, keyColumn: $keyColumn, value: $value) { OrderID } }`;
     }
   })
 });
@@ -415,11 +486,13 @@ const data = new DataManager({
           createOrder(value: $value) { OrderID, CustomerID, Freight }
         }`;
       if (action === 'update')
-        return `mutation UpdateOrder($key: Int!, $value: OrderInput) {
-          updateOrder(key: $key, value: $value) { OrderID, CustomerID }
+        return `mutation UpdateOrder($key: Int!, $keyColumn: String, $value: OrderInput) {
+          updateOrder(key: $key, keyColumn: $keyColumn, value: $value) { OrderID, CustomerID }
         }`;
       if (action === 'delete')
-        return `mutation DeleteOrder($key: Int!) { deleteOrder(key: $key) { OrderID } }`;
+        return `mutation DeleteOrder($key: Int!, $keyColumn: String, $value: OrderInput) {
+          deleteOrder(key: $key, keyColumn: $keyColumn, value: $value) { OrderID }
+        }`;
     }
   })
 });
@@ -442,6 +515,20 @@ const data = new DataManager({
   adaptor: new WebMethodAdaptor(),
 });
 ```
+
+**Notes:**
+- The `DataManager` properties arrive wrapped in an object named `value`. Create a model class for it:
+
+```csharp
+public class DataManager
+{
+    public required DataManagerRequest Value { get; set; }
+}
+```
+
+- Server data operations use `Syncfusion.EJ2.AspNet.Core` (`QueryableOperation`: `PerformSearching`, `PerformFiltering`, `PerformSorting`, `PerformSkip`, `PerformTake`). Import `Syncfusion.EJ2.Base`.
+- CRUD URL properties: `insertUrl`, `removeUrl`, `updateUrl`, `crudUrl`, `batchUrl` (same as UrlAdaptor). Set `isPrimaryKey` on one column.
+- Enable CORS on the API when the client is on another origin.
 
 **Server Implementation (ASP.NET Core):**
 ```csharp
@@ -498,8 +585,10 @@ Client-side sorting/filtering/paging with server-side CRUD. Ideal for datasets <
 
 **How It Works:**
 - **Data Loading:** All data fetched at once
-- **Client Operations:** Sorting, filtering, paging done locally (fast, no roundtrip)
+- **Client Operations:** Sorting, filtering, searching, paging done locally (fast, no roundtrip)
 - **CRUD:** Insert/Update/Delete sent to server for persistence
+
+**Setup:** set `adaptor: new RemoteSaveAdaptor()` and pass the fetched records in `json`. Map CRUD with `insertUrl`, `updateUrl`, `removeUrl`, `crudUrl` (one URL for all) or `batchUrl`. The request body is a `CRUDModel<T>` (`action`, `keyColumn`, `key`, `value`, `added`, `changed`, `deleted`, `params`). Inject `Page`, `Edit`, `Sort`, `Filter`, `Toolbar`. Set `isPrimaryKey` on one column. In the Options API, keep `data: []` and set it after the fetch.
 
 **Vue 3 Example:**
 ```vue
@@ -592,6 +681,16 @@ public object Remove([FromBody] CRUDModel<OrdersDetails> record)
 ## Custom Adaptor
 
 Extend any base adaptor with custom logic for processQuery, beforeSend, and processResponse hooks.
+
+**The three methods:**
+
+| Method | When it runs | Arguments | Use it to |
+|--------|--------------|-----------|-----------|
+| `processQuery(dm, query)` | Before the query goes to the data source | `dm` (DataManager: change `dm.dataSource.url`), `query` (add params, change sort/filter/group) | Change the URL or add parameters with `query.addParams(...)`. Return `super.processQuery.apply(this, arguments)`. |
+| `beforeSend(dm, request, settings)` | Before the request is sent | DataManager, request (headers), optional settings | Set headers, change request data, validate. Call `super.beforeSend(dm, request, settings)`. |
+| `processResponse()` | After the server responds | Optional, several | Parse the response, handle errors, change the data (for example add a serial number with `setValue('SNo', ++i, item)` from `@syncfusion/ej2-base`). Return the result of `super.processResponse.apply(this, arguments)`. |
+
+The docs extend `ODataV4Adaptor`. Server-side filtering, searching, sorting and paging then follow the ODataV4 setup (`.Filter()`, `.OrderBy()`, `.Count()`, `SetMaxTop`). CRUD uses `insertUrl`, `updateUrl`, `removeUrl`, `batchUrl`. Set `isPrimaryKey` on one column.
 
 **Create Custom Adaptor:**
 ```javascript

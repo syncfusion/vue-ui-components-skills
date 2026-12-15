@@ -3,7 +3,7 @@
 ## Table of Contents
 - [When to Use](#when-to-use)
 - [Mandatory Rules](#mandatory-rules)
-- [Infinite Scroll Setup](#infinite-scroll-setup)(#performance-optimization)
+- [Infinite Scroll Setup](#infinite-scroll-setup)
 - [Limitations](#limitations)
 
 ## When to Use
@@ -60,7 +60,7 @@ provide('treegrid', [InfiniteScroll, Page]);
 **Behavior:**
 - Loads initial batch of rows (3 pages by default)
 - As user scrolls down, loads next batch automatically
-- Caching disabled by default (refetch on revisit)
+- The doc says the grid does not request data again when you visit the same page again. The doc does not state the default for `enableCache`.
 - No visible pagination UI
 
 ---
@@ -95,8 +95,8 @@ const infiniteScrollSettings = {
 
 **Cache Mode Behavior:**
 - `enableCache: true`: Stores loaded data so revisiting pages doesn't refetch
-- `enableCache: false` (default): Refetches data each time user scrolls back to visited page
-- Maintains row elements based on `maxBlocks` count (default manages automatically)
+- `enableCache: false`: Refetches data each time user scrolls back to visited page
+- Cache mode keeps row elements in the DOM up to the `maxBlocks` count; past that limit, rows are removed from the DOM. The doc does not state a default for `maxBlocks`.
 
 **When to Use:**
 - **enableCache: true** - Static data, users scroll back frequently, reduce server calls
@@ -114,18 +114,13 @@ Infinite scrolling has the following limitations:
 | **Cell Editing** | ❌ No | In-place editing not compatible |
 | **Detail Template** | ❌ No | Expandable rows not supported |
 | **Hierarchy** | ❌ No | Parent-child relationships limited |
-| **Checkbox Selection** | ❌ No | Multi-select with checkboxes unavailable |
-| **Row Template** | ✅ Yes | Custom row HTML supported |
-| **Filtering** | ✅ Yes | Filter data before displaying |
-| **Sorting** | ✅ Yes | Sort order maintained during scroll |
-| **State Persistence** | ⚠️ Partial | Scroll position not always retained |
-| **Programmatic Selection** | ❌ No | selectRows() method not supported |
-| **Collapsed Rendering** | ❌ No | All records must be expanded initially |
+| **selectRows / selectRow** | ❌ No | Programmatic row selection with these methods is not supported |
+| **Collapsed Rendering** | ❌ No | All records must be expanded at initial rendering |
 
 **Additional Constraints:**
 - Initial loading rows total height must be greater than viewport height
 - Cell selection not persisted in cache mode
-- Browser element limit constrains maximum total records (typically 1M for modern browsers)
+- Browser element limit constrains maximum total records. The doc gives no fixed number.
 - Copy-paste limited to visible viewport rows during scroll
 - Aggregation reflects current view items, not full dataset
 

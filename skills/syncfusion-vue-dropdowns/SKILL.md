@@ -273,6 +273,13 @@ ListBox displays a list of items and allows selection of one or multiple items. 
 - Drag and drop
 - Tooltips
 
+#### Virtualization
+📄 **Read:** [references/listbox-virtualization.md](references/listbox-virtualization.md)
+- `:enableVirtualization="true"` with a fixed `height` for large datasets
+- Module injection with `provide('listbox', [VirtualScroll])` before the ListBox renders
+- Virtualization with checkbox selection and filtering
+- Programmatic add/remove/select with virtualization on
+
 #### Dual ListBox
 📄 **Read:** [references/listbox-dual-list-box.md](references/listbox-dual-list-box.md)
 - Dual list implementation
@@ -483,8 +490,11 @@ MultiSelect allows users to select multiple values from a dropdown list. It supp
 #### Templates
 📄 **Read:** [references/multiselect-templates.md](references/multiselect-templates.md)
 - Item templates
-- Tag templates
-- Custom rendering
+- Value / tag templates
+- Group template
+- Header and footer templates
+- No records template
+- Summary Tag Template (`summaryTagTemplate` + `summaryTagCount`) — compact bulk-selection summary (CheckBox mode only)
 
 #### Accessibility, Styling, Localization
 📄 **Read:** [references/multiselect-accessibility-styling-localization.md](references/multiselect-accessibility-styling-localization.md)

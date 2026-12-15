@@ -172,6 +172,10 @@ The Vue Form Builder exposes these component properties through Vue props:
 | `toolboxCategories` | `ToolboxCategory[] \| null` | `null` | Customizes toolbox components and categories. |
 | `toolboxItems` | `ToolboxItemSettingModel[]` | `[]` | Defines toolbox items and custom templates. |
 | `schema` | `Schema \| string \| Record<string, unknown> \| null` | `null` | Loads the form schema to be edited. |
+| `enableFileUploadImport` | `boolean` | `false` | Enables importing a schema from a file in the import dialog. |
+| `enableInlineEditing` | `boolean` | `false` | Enables editing supported text directly on the design canvas; requires the Inline Editing module. |
+| `aiAssistantSettings` | `AIAssistantSettingsModel` | `null` | Configures the optional AI Assistant; requires the AI Assistant module. |
+| `designToolbarSettings` | `DesignToolbarSettingsModel` | `{ orientation: 'Horizontal', position: 'BottomCenter' }` | Sets the design toolbar orientation and canvas position. |
 | `enableHtmlSanitizer` | `boolean` | `false` | Sanitizes untrusted HTML in custom widget templates. |
 
 ```html
@@ -200,6 +204,7 @@ The Form Builder exposes these field editing events:
 - `onFieldDragOver`: `isNested`.
 - `onFieldDropped`: `componentName`, `isReordered`, `componentType`, `sourceContainerId`, and `targetContainerId`.
 - `onFieldPropertyChanged`: `propertyName`, `propertyValue`, and `fieldName`.
+- `aiAssistantPromptRequest`: emitted when the author submits a prompt to the AI Assistant. Connect the event to the application's AI service and update the builder or preview with the response; see [interactive-design-features.md](interactive-design-features.md).
 
 Use Vue event bindings when handling builder editing state:
 

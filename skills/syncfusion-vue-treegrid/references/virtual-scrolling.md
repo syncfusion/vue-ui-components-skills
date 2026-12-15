@@ -27,7 +27,7 @@ Before implementing virtual scrolling:
 - ✓ **VirtualScroll Module**: Inject from '@syncfusion/ej2-vue-treegrid'
 - ✓ **enableVirtualization**: Set `:enableVirtualization="true"`
 - ✓ **Height Property**: Grid MUST have fixed height (px or %)
-- ✓ **rowHeight**: Configure `:rowHeight="36"`
+- ✓ **Row height**: Keep row height fixed. Use the CSS fix `.e-treegrid .e-row { height: 2em; }` if rows need more space
 - ✓ **childMapping**: Required for hierarchical data
 
 ---
@@ -75,19 +75,20 @@ Specify exact pixel height for virtual calculations:
     :enableVirtualization="true"
     :treeColumnIndex="1"
     childMapping="subtasks"
-    height="600px"
-    :rowHeight="36">
+    height="600px">
   </ejs-treegrid>
 </template>
 ```
 
-**rowHeight Options:**
-- `36px` (default) - Standard grid row
-- `48px` - For more content
-- Custom: `rowHeight={height}` - Set your value
-- Must be numeric pixel value
+The doc does not describe a `rowHeight` property for virtual scrolling. Set the row height with CSS:
 
-**Calculation:** With height=600px and rowHeight=36px, approximately 16-17 rows visible at once + buffer rows.
+```css
+.e-treegrid .e-row {
+    height: 2em;
+}
+```
+
+**Calculation:** The content height is calculated from the row height and the total number of records. Features that change row height, such as text wrapping, are not supported.
 
 ---
 
@@ -145,6 +146,7 @@ Row virtualization has the following incompatibilities:
 | **Row Template** | ❌ No | Custom HTML breaks row height uniformity |
 | **Rowspan** | ❌ No | Merged cells incompatible with virtual layout |
 | **Autofill** | ❌ No | AutofillModule not supported |
+| **Checkbox Selection** | ❌ No | Not supported with row virtualization |
 | **Text Wrapping** | ❌ No | Changes row height dynamically |
 | **Mixed Row Heights** | ❌ No | All rows must be same height |
 | **Copy-Paste** | ⚠️ Limited | Only visible viewport rows can be copied |
@@ -153,7 +155,7 @@ Row virtualization has the following incompatibilities:
 **Additional Constraints:**
 - Must set static height on grid or parent container
 - 100% height only works if parent has static height
-- Browser element limitation affects max records (typically 1M for modern browsers)
+- Browser element limitation affects max records. The doc gives no fixed number.
 - Text wrapping not supported (row height must be consistent)
 - Using different row heights with template column not supported
 
@@ -173,5 +175,8 @@ Column virtualization has these incompatibilities:
 | **Autofill** | ❌ No | Not compatible |
 | **Cell Selection** | ❌ No | Not supported |
 | **Ctrl+Home/End** | ❌ No | Keyboard shortcuts not supported |
+| **Checkbox Selection** | ❌ No | Not supported with column virtualization |
+| **Column Chooser** | ❌ No | Not supported with column virtualization |
+| **Column with infinite scrolling** | ❌ No | Not supported with column virtualization |
 
 ---

@@ -41,9 +41,19 @@ Modules are feature extensions for the Vue Grid. To use a Grid feature, you must
 - When Needed: When users need to filter data using filter bar or menu
 - Default: No (must be manually injected)
 
+**AdvancedFilter**
+- Purpose: Enables advanced filtering feature to build complex filter conditions
+- When Needed: When users need nested AND/OR filter queries beyond the basic filter
+- Default: No (must be manually injected)
+
 **Group**
 - Purpose: Enables grouping feature to view Grid records in grouped view
 - When Needed: When users should organize data into logical groups
+- Default: No (must be manually injected)
+
+**LazyLoadGroup**
+- Purpose: Enables lazy load grouping, which loads group child rows on expand
+- When Needed: When grouping large datasets and child rows should load only on group expand
 - Default: No (must be manually injected)
 
 **Search**
@@ -66,6 +76,26 @@ Modules are feature extensions for the Vue Grid. To use a Grid feature, you must
 **Edit**
 - Purpose: Enables inline, dialog, batch, and template editing modes
 - When Needed: When users should be able to create, update, or delete records
+- Default: No (must be manually injected)
+
+**SideBar**
+- Purpose: Enables the tool panel side bar. See [tool-panel.md](tool-panel.md)
+- When Needed: With `enableToolPanel`, together with the modules of each panel
+- Default: No (must be manually injected)
+
+**StatusBar**
+- Purpose: Enables the status bar. See [status-bar.md](status-bar.md)
+- When Needed: With `enableStatusBar`
+- Default: No (must be manually injected)
+
+**Find**
+- Purpose: Enables find and highlight. See [find-and-highlight.md](find-and-highlight.md)
+- When Needed: When using the `Find` toolbar item or `find` methods
+- Default: No (must be manually injected)
+
+**Formula**
+- Purpose: Enables formula support in Grid cells
+- When Needed: When cell values must be calculated from expressions
 - Default: No (must be manually injected)
 
 **CommandColumn**

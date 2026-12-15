@@ -5,6 +5,10 @@
 - [When to Use](#when-to-use)
 - [Local Data Binding](#local-data-binding)
 - [Remote Data Binding](#remote-data-binding)
+- [Custom Binding (SSRM)](#custom-binding-ssrm)
+- [Custom Binding with Caching](#custom-binding-with-caching)
+- [Sending Additional Parameters](#sending-additional-parameters)
+- [Fetch Results with executeQuery](#fetch-results-with-executequery)
 - [DataManager Adaptors](#datamanager-adaptors)
 - [CRUD Operations](#crud-operations)
 - [Loading Indicators](#loading-indicators)
@@ -68,6 +72,18 @@ const parseExcel = (file) => {
 };
 ```
 
+Steps from the docs: import the file with the Uploader component (use its `change` event), parse it with the XLSX library, then bind the JSON to the grid.
+
+### Loading Indicator with Local Data, Fetch and AJAX
+
+The docs bind data from a Fetch or AJAX request (`Ajax` from `@syncfusion/ej2-base`) by assigning the response to `dataSource`, and run CRUD through the server. To show the spinner while local or AJAX data loads, use the `load` and `created` events with the `showSpinner` and `hideSpinner` methods:
+
+```javascript
+const isDataLoading = true;
+const load = () => { if (isDataLoading) grid.value.ej2Instances.showSpinner(); };
+const created = () => { grid.value.ej2Instances.dataSource = data; };  // assign data after render
+```
+
 ## Remote Data Binding
 
 ### Using DataManager with OData/REST
@@ -86,6 +102,115 @@ onMounted(async () => {
   const response = await fetch('url');
   gridData.value = await response.json();
 });
+```
+
+## Custom Binding (SSRM)
+
+Custom binding lets your own API process the data. It follows the Server-Side Row Model (SSRM): the full dataset stays on the server and the grid requests only the rows for the current view.
+
+The grid binds an object with two properties:
+- `result`: the array of records to show.
+- `count`: the total number of records in the whole dataset.
+
+| Event | Fires for |
+|-------|-----------|
+| `dataStateChange` | Paging, sorting, filtering, searching, grouping. Not on the initial render. |
+| `dataSourceChanged` | CRUD (add, edit, delete). Call `endEdit()` when done. |
+
+| Aspect | Client-side processing | Server-side (custom binding) |
+|--------|------------------------|------------------------------|
+| Data in browser | Complete dataset | Current page or block only |
+| Operations run in | Browser | Server |
+| Data size | Small to medium | Large (hundreds of thousands to millions) |
+| Memory | Grows with data | Low and predictable |
+| Requests | One on initial load | One per grid action |
+
+Use custom binding when your app must control every request (Redux, an external API). If the server follows a standard protocol, use a built-in adaptor (`UrlAdaptor`, `WebApiAdaptor`, `ODataV4Adaptor`, `GraphQLAdaptor`). Those need no `dataStateChange` or `dataSourceChanged` handlers. For adaptor setup see [adaptors.md](adaptors.md).
+
+**Workflow:** (1) subscribe to `dataStateChange`; (2) read `state.action` and the state (`skip`, `take`, `sorted`, `where`, `search`, `group`); (3) assign `{ result, count }` to `dataSource`.
+
+```javascript
+const dataStateChange = (state) => {
+  getOrders(state).then((gridData) => { data.value = gridData; }); // { result, count }
+};
+
+const dataSourceChanged = (state) => {
+  if (state.action === 'add') { addRecord(state.data); state.endEdit(); }
+  else if (state.action === 'edit') { updateRecord(state.data); state.endEdit(); }
+  else if (state.requestType === 'delete') { deleteRecord(state.data[0].OrderID); state.endEdit(); }
+};
+```
+
+Apply each operation to a `Query` (from `@syncfusion/ej2-data`) in the service:
+
+| Operation | State | Query call |
+|-----------|-------|------------|
+| Filtering | `state.where` / `filter.columns` (multiple values come as predicates) | `query.where(...)` per column |
+| Searching | `state.search` (`fields`, `key`) | `query.search(key, fields)` |
+| Sorting | `state.sorted` (`name` or `field`, `direction`) | `query.sortBy(field, direction)` |
+| Paging | `state.skip`, `state.take` | `query.page(skip / take + 1, take)`; first page: `query.page(1, take)` |
+| Grouping | `state.group` | `query.group(column)` per column |
+
+Set `query.isCountRequired = true` so the count comes back. For CRUD the service sends `fetch` calls (POST to insert, PUT to `${baseUrl}/${id}` to update, DELETE to remove).
+
+Notes from the docs:
+- Set `isPrimaryKey` on one column. Without it, edit and delete act on the first row.
+- Use the same grid instance for all grid actions.
+- On initial load, call your data function yourself (for example in `onMounted`), because `dataStateChange` does not fire at first render.
+
+### Export All Records with Custom Binding
+
+By default export covers the current page. In `toolbarClick`, fetch all records, then set `excelExportProperties.dataSource` or `pdfExportProperties.dataSource`:
+
+```javascript
+getOrders(state).then((event) => {
+  grid.value.excelExport({ dataSource: event.result.result });
+});
+```
+
+## Custom Binding with Caching
+
+Set `infiniteScrollSettings.enableCache` to `true` with infinite scrolling. The grid stores data returned from the server and reuses it for later operations. `dataStateChange` fires only when the requested data is not in the cache. This cuts server requests and keeps navigation smooth.
+
+```vue
+<ejs-grid ref="grid" :dataSource="data" :enableInfiniteScrolling="true"
+  :infiniteScrollSettings="infiniteScrollSettings" :allowFiltering="true" :allowSorting="true"
+  :editSettings="editSettings" :toolbar="toolbar"
+  :dataStateChange="dataStateChange" :dataSourceChanged="dataSourceChanged">
+  <e-columns>
+    <e-column field="OrderID" headerText="Order ID" width="90" :isPrimaryKey="true" :validationRules="{ required: true }"></e-column>
+    <e-column field="CustomerName" headerText="Customer Name" width="100"></e-column>
+  </e-columns>
+</ejs-grid>
+
+<script setup>
+const infiniteScrollSettings = { enableCache: true };
+const editSettings = { allowEditing: true, allowAdding: true, allowDeleting: true, newRowPosition: 'Top' };
+const toolbar = ['Add', 'Edit', 'Delete', 'Update', 'Cancel', 'Search'];
+provide('grid', [InfiniteScroll, Filter, Sort, Toolbar, Edit, Search]);
+</script>
+```
+
+In the doc sample, `onMounted` calls `dataStateChange` with `{ skip: 0, take: 36, sort, filter }` for the first load.
+
+## Sending Additional Parameters
+
+Bind a `Query` with `addParams` to the grid `query` property. The parameters are sent with every grid action.
+
+```javascript
+const query = new Query().addParams('Syncfusion_Vue_Grid', 'true');
+// <ejs-grid :query="query" ...>  and in dataStateChange, run the service with the state plus these params
+```
+
+## Fetch Results with executeQuery
+
+To load data on demand (for example from an external button), call `executeQuery` on a `DataManager` with a `Query`:
+
+```javascript
+const dataManager = new DataManager({ url: 'your-service-url', adaptor: new WebApiAdaptor() });
+dataManager.executeQuery(new Query())
+  .then((response) => { result.value = response.result; })
+  .catch(() => { statusMessage.value = 'Error fetching data!'; });
 ```
 
 
@@ -147,11 +272,15 @@ grid.value.hideSpinner();  // Hide after load completes
 
 // Types: Spinner (default) or Shimmer
 loadingIndicator = { indicatorType: 'Shimmer' };
+
+// Change the type at run time, then apply it
+grid.value.ej2Instances.loadingIndicator.indicatorType = 'Shimmer';
+grid.value.ej2Instances.refreshColumns();
 ```
 
 ## Real-Time Updates (SignalR)
 
-Automatic grid refresh when server data updates:
+Automatic grid refresh when server data updates. The doc steps: create a Vue + ASP.NET Core project, install `@microsoft/signalr`, add a hub (`ChatHub` with `SendMessage` that sends `ReceiveMessage` to all clients), register it with `AddSignalR`/CORS in `Program.cs`, then connect from the grid:
 
 ```javascript
 const connection = new signalR.HubConnectionBuilder()
@@ -191,9 +320,34 @@ dataManager.executeQuery(query).then(response => {
 });
 ```
 
+`changeDataSource(dataSource?, columns?)` notes:
+- Both arguments are optional. Pass `null` as the first argument to change only columns.
+- Existing sorting, filtering, grouping, aggregation and searching are reset.
+- With columns omitted, the grid auto-generates them from the new data.
+- A column whose field is not in the data source shows empty values.
+- Grid state persistence does not support `changeDataSource`.
+- The doc sample shows local data only. For remote data, see the FlexibleData resource.
+- Refresh after changing the array in place: `grid.ej2Instances.setProperties({ dataSource: grid.ej2Instances.dataSource })` (shown above).
+
+### Custom Headers with a Custom Adaptor
+
+Extend `WebApiAdaptor` and override `beforeSend` to add request headers. Read secrets at run time from a secure source. Never hard-code them.
+
+```javascript
+class CustomAdaptor extends WebApiAdaptor {
+  beforeSend(dm, request, settings) {
+    request.headers.set('Syncfusion', true);   // placeholder header from the docs
+    super.beforeSend(dm, request, settings);
+  }
+}
+const data = new DataManager({ url: 'your-service-url', adaptor: new CustomAdaptor() });
+```
+
+The Options API sample in the docs also sets `xhr.withCredentials = true` in `beforeSend`.
+
 ## Offline Mode
 
-Process all data client-side (no server calls for paging/filter/sort):
+With remote data, every grid action (paging, sorting, editing, grouping, filtering) runs on the server. Set `offline: true` on the `DataManager` to load all data at start and run the actions on the client (no server calls for paging/filter/sort):
 
 ```javascript
 const data = new DataManager({
@@ -215,7 +369,11 @@ Optimize re-rendering by only updating changed rows:
 
 **When to use:** Large datasets with frequent updates, performance-critical apps
 
-**Limitations:** No frozen rows/columns, grouping, row templates, virtual scroll
+Behavior: with immutable mode on, when the data source changes only new rows are regenerated or reused. `queryCellInfo` and `rowDataBound` fire only for new rows. With it off, they fire for new and existing rows.
+
+It compares rows by primary key, so set `isPrimaryKey` on a column.
+
+**Limitations (not supported with immutable mode):** frozen rows and columns, grouping, row template, detail template, hierarchy grid, scrolling, virtual scroll, infinite scroll, column reorder, row/column spanning, PDF export, Excel export, print, column resize, drag and drop, column template, column chooser, clipboard, AutoFit, filtering.
 
 ## Timezone Handling
 
@@ -228,7 +386,7 @@ import { DataUtil } from "@syncfusion/ej2-data";
 DataUtil.serverTimezoneOffset = 0;
 ```
 
-Or use custom timezone offset (e.g., 5 for UTC+5)
+By default the grid converts dates to the client's local time zone. `DataUtil.serverTimezoneOffset = 0` keeps dates as the server sent them. Or use a custom timezone offset (e.g., 5 for UTC+5).
 
 ## Export Operations
 
