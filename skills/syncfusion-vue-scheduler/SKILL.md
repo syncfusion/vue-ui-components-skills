@@ -1,6 +1,6 @@
 ---
 name: syncfusion-vue-scheduler
-description: Implement event scheduling, calendar views, and appointment management using Syncfusion Vue Scheduler component. Use this skill when working with calendars, event scheduling, appointment booking systems, resource management, timeline views, recurring events, drag-and-drop event handling, or any scenario involving time-based event visualization and management in Vue applications. Trigger for scheduler implementations, calendar integrations, booking systems, meeting planners, task schedulers, or resource allocation tools.
+description: Implement event scheduling, calendar views, and appointment management using Syncfusion Vue Scheduler component. Use this skill when working with calendars, event scheduling, appointment booking systems, resource management, timeline views, recurring events, drag-and-drop event handling, or any scenario involving time-based event visualization and management in Vue applications. Trigger for scheduler implementations, calendar integrations, booking systems, meeting planners, task schedulers, or resource allocation tools. Also trigger for event spacing, event placement (Exact or Slot), fixed resource rows, summary rows, summary columns, group summary, and timeline zoom.
 metadata:
   author: "Syncfusion Inc"
   version: "34.1.29"
@@ -26,6 +26,14 @@ Use this skill when the user needs to:
 - Integrate WebMCP agent-driven scheduling using Scheduler WebMCP tools
 - Reserve pre- and post-event time around appointments (preparation, recovery, transition)
 - Customize the current time indicator (label, previous dates, stacking order)
+- Set the pixel gap and edge space between events (event spacing)
+- Choose how events are placed in a cell or time track (Exact or Slot)
+- Keep chosen resource rows fixed at the top of a timeline view
+- Show summary rows, summary columns or group summary cells with computed values
+- Let users zoom the time scale of a timeline view with presets
+- Let users undo and redo appointment changes
+- Keep two Schedulers scrolled together, or scroll to a date, resource or event
+- Limit a drag to change only the resource or only the time when resources are grouped
 
 ## Component Overview
 
@@ -44,7 +52,7 @@ The Syncfusion Vue Scheduler is a feature-rich calendar and scheduling component
 
 ## Documentation and Navigation Guide
 
-Complete coverage of Syncfusion Vue Scheduler with 20 comprehensive reference files covering all aspects of scheduler implementation.
+Coverage of the Syncfusion Vue Scheduler in 28 reference files, covering the main parts of a scheduler implementation.
 
 ### Getting Started
 📄 **Read:** [references/getting-started.md](references/getting-started.md)
@@ -274,6 +282,59 @@ Complete coverage of Syncfusion Vue Scheduler with 20 comprehensive reference fi
 - Support in Day, Week, WorkWeek, TimelineDay, TimelineWeek, and TimelineWorkWeek views
 - Reactive runtime toggles via `ref` and `computed` for settings panels
 - When to use and when not to use; constraints, validation, and best practices
+
+### Event Spacing
+Read: [references/event-spacing.md](references/event-spacing.md)
+- `eventSpacing` with `gap`, `leadingSpace` and `trailingSpace` in pixels
+- Per-view overrides through `views[i].eventSpacing`
+- Views that apply spacing (Day, Week, WorkWeek, Month, all-day row and Timeline views) and views that ignore it (Agenda, Year, MonthAgenda)
+- Constraints on values and validation guidance
+
+### Event Placement
+Read: [references/event-placement.md](references/event-placement.md)
+- `eventSettings.placement` with `Exact` and `Slot` modes, and the view defaults
+- Per-view override with `views[i].eventPlacement`
+- `spannedEventPlacement` (`AllDayRow` or `TimeSlot`) for events longer than 24 hours
+- When to use each mode and constraints
+
+### Fixed Rows
+Read: [references/fixed-rows.md](references/fixed-rows.md)
+- Enabling fixed rows with `group.fixedRows.enable`, and the automatic `FixedRows` module
+- Marking rows as fixed in data with `fixedField`
+- Separator options (`showSeparator`, separator templates)
+- Pin and unpin from a resource header template, `getFixedResources()` and the `resourceFix` action events
+
+### Summary Rows, Summary Columns and Group Summary
+Read: [references/summary-rows-columns-group-summary.md](references/summary-rows-columns-group-summary.md)
+- `summaryRow`, `summaryColumn` and `groupSummary` options and their cell units
+- Filling cell values with the `renderSummaryCell` event (`Initial` and `Refresh` passes)
+- Multi-level group summary with `groupSummary.resources`
+- `summaryCellClick`, `refreshSummary()` and `getSummaryCellDetails()`
+
+### Timeline Zoom
+Read: [references/timeline-zoom.md](references/timeline-zoom.md)
+- Zoom presets with `zoomLevels` and the active preset with `zoomLevel`
+- Ctrl + wheel and pinch gestures, with anchor-preserving transitions
+- `actionBegin` and `actionComplete` with `requestType` `zoomChange`
+- Module injection for the timeline views that the presets use
+
+### Undo and Redo
+Read: [references/undo-redo.md](references/undo-redo.md)
+- Turning the feature on with `undoRedoSettings` (`enable`, `historyLimit`) and injecting `UndoRedo`
+- Recorded actions and the Ctrl + Z, Ctrl + Y and Ctrl + Shift + Z shortcuts
+- Methods `undo`, `redo`, `undoAll`, `redoAll`, `clearUndoRedoHistory` and `getUndoRedoHistory`
+- The `undoAction` and `redoAction` request types in `actionComplete`
+
+### ScrollTracker and Partner Schedulers
+Read: [references/scroll-tracker.md](references/scroll-tracker.md)
+- Inject `ScrollTracker` to read and set scroll positions with `getScrollPosition()` and `setScrollPosition()`
+- Scroll to a date, resource, or event with `scrollToTarget()`
+- Keep two Schedulers in step with the `scrollChange` event and a guard flag
+
+### Drag Restriction with Grouped Resources
+Read: [references/drag-restriction.md](references/drag-restriction.md)
+- `eventDragRestriction` values `None`, `Resource` and `Time`
+- When the restriction applies (grouped resources, not the adaptive layout)
 
 ## Quick Start Example
 

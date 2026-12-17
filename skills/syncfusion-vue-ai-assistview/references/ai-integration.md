@@ -8,6 +8,7 @@
 - [Mock vs Real Responses](#mock-vs-real-responses)
 - [Error Handling](#error-handling)
 - [Rate Limiting](#rate-limiting)
+- [MCP Integration](#mcp-integration)
 
 ## OpenAI Integration
 
@@ -591,3 +592,32 @@ const onPromptRequest = async (args) => {
   }
 };
 ```
+
+## MCP Integration
+
+AI AssistView works with [Model Context Protocol](https://modelcontextprotocol.io) servers in two ways.
+
+**1. Built in (`mcpServers`, `connectors`).** Remote MCP servers are given to the component and their tools appear in the `@` menu and the Skills & connectors view (see [skills-and-connectors.md](./skills-and-connectors.md)):
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `mcpServers` | `McpServer[]` | `[]` | `{ id, name, url, description, authorization, headers }`. Replaces the provider's `mcpServers`. |
+| `allowCustomConnectors` | `boolean` | `false` | Users add their own remote MCP servers. |
+
+Event: `customConnectorAdd` (fires when the provider has no `connect` method). Providers that support MCP, such as the OpenAI provider, use these options. Per-tool permissions and the permission mode control approvals (see [permission-modes.md](./permission-modes.md)).
+
+**2. Your own MCP backend.** The UG sample runs a Node.js MCP server (`express`, `cors`, `@modelcontextprotocol/sdk`, OpenAI key from `OPENAI_API_KEY`) and sends the prompt from `promptRequest` to its `/assist/chat` endpoint with a `sessionId`. The server reads files for referenced `@filename` items inside a configured `FS_BASE_DIR`, adds them to the model context and returns the answer, which you pass to `addPromptResponse`.
+
+```javascript
+const onPromptRequest = async (args) => {
+  const res = await fetch('http://localhost:3000/assist/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, prompt: args.prompt, mentions: args.mentions })
+  });
+  const data = await res.json();
+  aiassist.value.addPromptResponse(data.reply);
+};
+```
+
+Notes: the UG describes `@filename` mentions in the prompt box; in source `@` opens the connectors menu and mentioned ids arrive in `args.mentions`. Keep API keys on the server, restrict file reads to `FS_BASE_DIR`, and allow your frontend origin in CORS.

@@ -4,8 +4,8 @@
 - [Component Lifecycle Events](#component-lifecycle-events)
 - [Prompt Interaction Events](#prompt-interaction-events)
 - [Attachment Events](#attachment-events)
-- [Telemetry Events](#telemetry-events)
-- [Mention Events](#mention-events)
+- [Response Metrics](#response-metrics)
+- [Skills and Connector Events](#skills-and-connector-events)
 - [Event Arguments](#event-arguments)
 - [Async Event Handling](#async-event-handling)
 - [Event Patterns](#event-patterns)
@@ -571,165 +571,37 @@ const onAttachmentClick = (args) => {
 };
 ```
 
-## Telemetry Events
+## Response Metrics
 
-The `beforeReport` callback is configured through the `telemetrySettings` option rather than a top-level component event. It is invoked before every telemetry report is delivered, so you can inspect, modify, or suppress the report.
+Response duration and token usage are shown under each response when `showResponseMetrics` is `true`, using the `usage` and `timing` values passed to `addPromptResponse`.
 
-### beforeReport Callback
+> See [telemetry.md](./telemetry.md) for details.
 
-**When It Fires:**
-- After a turn completes (response finalized) or is canceled
-- Before the telemetry tooltip is rendered
-
-**Callback Signature:**
-
-```typescript
-beforeReport?: (report: TelemetryReport) => TelemetryReport | null
-```
-
-**Basic Implementation:**
-
-```vue
-<template>
-  <ejs-aiassistview
-    ref="aiassist"
-    :telemetry-settings="telemetrySettings"
-    :prompt-request="onPromptRequest"
-  />
-</template>
-
-<script setup>
-import { ref } from "vue";
-import { AIAssistViewComponent as EjsAiassistview } from "@syncfusion/ej2-vue-interactive-chat";
-
-const aiassist = ref(null);
-
-const telemetrySettings = {
-  enable: true,
-  // Invoked before every report is delivered. Return the report (modified or not)
-  // to deliver it, or null to suppress the report entirely.
-  beforeReport: (report) => {
-    report.customAttributes = { region: 'us-east-1', tenant: 'acme', beta: true };
-    return report;
-  }
-};
-
-const onPromptRequest = (args) => {
-  setTimeout(() => {
-    aiassist.value.addPromptResponse('Response to: ' + args.prompt);
-  }, 1000);
-};
-</script>
-```
-
-**Suppressing a Report:**
-
-```javascript
-const telemetrySettings = {
-  enable: true,
-  beforeReport: (report) => {
-    // Skip telemetry for canceled test responses.
-    if (report.status === 'canceled') {
-      return null;
-    }
-    return report;
-  }
-};
-```
-
-> See [telemetry.md](./telemetry.md) for the full `TelemetryReport` shape, supported metrics, and the `metrics` filter.
-
-## Mention Events
+## Skills and Connector Events
 
 ### MentionSelect Event
 
-The `mentionSelect` event is triggered when a user selects an item from the mention suggestion popup. Use this event to access the selected mention data and perform custom actions such as analytics tracking or updating a side panel.
-
-**When It Fires:**
-- After a popup item is selected (mouse click or keyboard Enter)
-- Before the mention is inserted into the prompt editor
-
-**Basic Implementation (Composition API):**
-
-```vue
-<template>
-  <ejs-aiassistview
-    ref="aiassist"
-    :mentions="mentions"
-    :mention-select="onMentionSelect"
-    :prompt-request="onPromptRequest"
-  />
-</template>
-
-<script setup>
-import { ref } from "vue";
-import { AIAssistViewComponent as EjsAiassistview } from "@syncfusion/ej2-vue-interactive-chat";
-
-const aiassist = ref(null);
-
-const mentions = [
-  {
-    mentionChar: '@',
-    dataSource: [
-      { id: 'TechSupport', name: 'TechSupport' },
-      { id: 'HRAssistant', name: 'HRAssistant' }
-    ],
-    fields: { text: 'name', value: 'id' }
-  }
-];
-
-const onMentionSelect = (args) => {
-  console.log('Selected mention:', args.itemData);
-
-  // Example: log analytics for the selection
-  if (args && args.itemData) {
-    console.log('Mention id:', args.itemData.id, 'text:', args.text);
-  }
-};
-
-const onPromptRequest = (args) => {
-  setTimeout(() => {
-    aiassist.value.addPromptResponse('Response: ' + args.prompt);
-  }, 1000);
-};
-</script>
-```
-
-**Basic Implementation (Options API):**
+The `mentionSelect` event is triggered when a skill, tool or connector is selected from the `@` / `/` menu in the prompt input. Set `cancel` to `true` to stop the selection.
 
 ```javascript
-data() {
-  return {
-    mentions: [
-      {
-        mentionChar: '@',
-        dataSource: [
-          { id: 'TechSupport', name: 'TechSupport' },
-          { id: 'HRAssistant', name: 'HRAssistant' }
-        ],
-        fields: { text: 'name', value: 'id' }
-      }
-    ]
-  };
-},
-methods: {
-  onMentionSelect(args) {
-    console.log('Selected mention:', args.itemData);
-  }
-}
+const onMentionSelect = (args) => {
+  console.log('Selected item:', args.itemData);
+};
 ```
-
-**Event Arguments:**
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `cancel` | `boolean` | Specifies whether the mention selection should be canceled. Set to `true` to prevent the default selection action. |
-| `event` | `Event` | Specifies the original event that triggered the mention selection. Provides access to the underlying browser event details. |
-| `isInteracted` | `boolean` | Specifies whether the selection was initiated through user interaction. Returns `true` when the action is performed directly by the user. |
-| `itemData` | `FieldSettingsModel` | Specifies the data associated with the selected mention item. Contains the field settings information for the selected mention. |
-| `name` | `string` | Specifies name of the event. |
+| `cancel` | `boolean` | Set to `true` to prevent the default selection action. |
+| `event` | `Event` | The original browser event. |
+| `isInteracted` | `boolean` | `true` when the selection came from user interaction. |
+| `itemData` | `Object` | Data of the selected item. |
+| `name` | `string` | Name of the event. |
 
-> See [mentions.md](./mentions.md) for the full `mentions` configuration reference and complete examples.
+### CustomConnectorAdd Event
+
+The `customConnectorAdd` event fires when a user adds a remote MCP server (with `allowCustomConnectors`) and the provider has no `connect` method. Arguments: `connectorName`, `url`, `headers`, `status` (`connected`, `needs_auth` or `error`) and `cancel`. The connector is listed unless the event is canceled.
+
+> See [skills-and-connectors.md](./skills-and-connectors.md) for the full configuration.
 
 ## Event Arguments
 
@@ -753,12 +625,12 @@ const onPromptRequest = (args) => {
 
 The `promptChanged` event provides:
 - `value` (string) - Current prompt text
-- `prevValue` (string) - Previous prompt text
+- `previousValue` (string) - Previous prompt text
 
 ```javascript
 const onPromptChanged = (args) => {
   console.log('New value:', args.value);
-  console.log('Previous value:', args.prevValue);
+  console.log('Previous value:', args.previousValue);
 };
 ```
 

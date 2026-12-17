@@ -6,13 +6,18 @@ This reference covers all public methods exposed by the Modern Rich Text Editor 
 
 - [Overview](#overview)
 - [Method Access via Component Ref](#method-access-via-component-ref)
+- [Command Builder](#command-builder)
 - [Content Management Methods](#content-management-methods)
 - [Focus Control Methods](#focus-control-methods)
 - [Document Access Methods](#document-access-methods)
 - [Toolbar Management Methods](#toolbar-management-methods)
+- [Lifecycle and Other Methods](#lifecycle-and-other-methods)
+- [UI Feature APIs](#ui-feature-apis)
+- [Settings Object Property Access](#settings-object-property-access)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Customizing Keyboard Shortcuts](#customizing-keyboard-shortcuts)
 - [Complete Example](#complete-example)
+- [Documented Types](#documented-types)
 
 ---
 
@@ -25,6 +30,9 @@ The Syncfusion Modern Rich Text Editor exposes a set of public methods on the co
 - Access the underlying document model
 - Update toolbar items dynamically
 - Manage editor state
+- Run any editor action (formatting, lists, blocks) through the fluent `commands()` builder
+
+Formatting commands can be triggered from a toolbar click or from the `commands()` chain. Both go through the same `beforeCommandExecute` / `commandExecuted` pipeline, so they share the same cancellation and history behavior.
 
 ---
 
@@ -62,13 +70,166 @@ editor.value.ej2Instances.focusIn();
 const html = editor.value.ej2Instances.getHtml();
 ```
 
+The editor is destroyed automatically when the component unmounts. The wrapper exposes `ej2Instances` as the underlying instance, so call every method on `editor.value.ej2Instances`.
+
+---
+
+## Command Builder
+
+All formatting commands go through the fluent builder on the instance and end with `apply()`:
+
+```js
+editor.value.ej2Instances.commands().<builder>().<setter>().apply();
+```
+
+Toggle commands carry no payload. They flip the mark for the selection, or set the active typing mark when the caret is collapsed. Payload commands chain a setter before `apply()`. `apply()` returns a `Promise<CommandExecutedEventArgs>` and never rejects.
+
+### Inline Format Commands
+
+```js
+const cmd = () => editor.value.ej2Instances.commands();
+
+cmd().bold().apply();
+cmd().italic().apply();
+cmd().underline().apply();
+cmd().strikethrough().apply();
+cmd().subscript().apply();
+cmd().superscript().apply();
+cmd().inlineCode().apply();
+cmd().clearFormat().apply();
+cmd().uppercase().apply();
+cmd().lowercase().apply();
+```
+
+`clearFormat()` removes every inline mark (bold, italic, underline, strikethrough, subscript, superscript, code, color, highlight, font size, font family) from the selection without changing the block structure.
+
+### Color Commands
+
+Both color commands use the `ColorCommand { color: string }` payload. An empty string removes the mark. Any other value is treated as a literal color.
+
+```js
+cmd().fontColor().color('#DC2626').apply();
+cmd().backgroundColor().color('rgba(255, 247, 199, 1)').apply();
+
+// Remove
+cmd().fontColor().color('').apply();
+cmd().backgroundColor().color('').apply();
+```
+
+### Typography Commands
+
+```js
+cmd().fontSize().size('16px').apply();   // any CSS size: '12px', '1.5em', 'small', '120%'
+cmd().fontSize().size('').apply();       // remove the font size
+cmd().fontName().family('Georgia, serif').apply();
+cmd().fontName().family('').apply();     // remove the font family
+cmd().lineHeight().lineHeight('1.5').apply();
+```
+
+The toolbar item is `FontName`, the command and mark are `fontFamily`, and the builder is `.fontName()`.
+
+### Block Format Commands
+
+```js
+cmd().paragraph().apply();
+cmd().heading1().apply();   // heading1 to heading4
+cmd().blockQuote().apply();
+cmd().horizontalRule().apply();
+cmd().codeBlock().language('javascript').apply();
+cmd().callout().callout('info').apply();
+cmd().collapsible().triggerType('heading').level(2).apply();
+cmd().setTextAlign().align('center').apply();
+cmd().indent().apply();
+cmd().outdent().apply();
+```
+
+| Command | Payload | Effect |
+| --- | --- | --- |
+| `paragraph` | — | Converts the block to a paragraph. |
+| `heading1`–`heading4` | — | Converts the block to a heading of that level. |
+| `blockQuote` | — | Toggles blockquote. |
+| `horizontalRule` | — | Inserts an `<hr>` at the cursor. |
+| `codeBlock` | `CodeBlockCommand` (`{ language: string }`) | Inserts or converts to a code block. |
+| `callout` | `CalloutCommand` (`{ callout: 'info' \| 'success' \| 'warning' \| 'error' \| 'note' }`) | Toggles a callout of that variant. |
+| `collapsible` | `ToggleCollapsiblePayload` (`{ triggerType: 'paragraph' \| 'heading', level?: 1 \| 2 \| 3 \| 4 }`) | Toggles a collapsible section. |
+
+### List Commands
+
+```js
+cmd().numberedList().apply();
+cmd().numberedList().options({ listType: 'upper-alpha' }).apply();
+cmd().bulletList().apply();
+cmd().bulletList().options({ listType: 'square' }).apply();
+cmd().toggleTaskList().apply();
+cmd().setListStyle().listType('lower-roman').apply(); // change the style of an existing list
+```
+
+| List | `listType` values |
+| --- | --- |
+| Numbered | `'decimal'`, `'lower-alpha'`, `'upper-alpha'`, `'lower-roman'`, `'upper-roman'`, `'lower-greek'` |
+| Bulleted | `'disc'`, `'circle'`, `'square'` |
+
+### Command and Payload Summary
+
+| Command | Payload |
+| --- | --- |
+| `bold`, `italic`, `underline`, `strikethrough`, `subscript`, `superscript`, `inlineCode`, `clearFormat`, `uppercase`, `lowercase`, `paragraph`, `heading1`–`heading4`, `blockQuote`, `horizontalRule`, `indent`, `outdent`, `undo`, `redo`, `toggleTaskList` | No payload |
+| `fontColor`, `backgroundColor` | `color(value)`. Empty string removes it |
+| `fontSize` | `size(cssSize)`. Empty string removes it |
+| `fontName` | `family(fontFamily)`. Empty string removes it |
+| `lineHeight` | `lineHeight(value)` |
+| `codeBlock` | `language(lang)` |
+| `callout` | `callout(variant)` |
+| `collapsible` | `triggerType(type)`, `level(n)` |
+| `setTextAlign` | `align(value)` |
+| `numberedList`, `bulletList` | `options({ listType })` |
+| `setListStyle` | `listType(type)` |
+| `link` | `LinkCommandBuilder` |
+
+### Toolbar Buttons That Run Commands
+
+```vue
+<template>
+  <div>
+    <button @click="applyBold">Bold</button>
+    <button @click="applyFontSize">18px</button>
+    <button @click="applyFontColor">Blue</button>
+    <button @click="applyClearFormat">Clear Format</button>
+    <ejs-richtexteditor-ui ref="editor" :extensions="extensions" :toolbarSettings="toolbarSettings"></ejs-richtexteditor-ui>
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const editor = ref(null);
+const extensions = [standardExtension];
+const cmd = () => editor.value.ej2Instances.commands();
+
+const toolbarSettings = {
+  items: ['Bold', 'Italic', '|', 'FontSize', 'FontColor', '|', 'ClearFormat'],
+  itemClicked: (args) => {
+    if (args.item && args.item.id === 'uppercase') {
+      cmd().uppercase().apply();
+    }
+  }
+};
+
+const applyBold = () => cmd().bold().apply();
+const applyFontSize = () => cmd().fontSize().size('18px').apply();
+const applyFontColor = () => cmd().fontColor().color('#00A3FF').apply();
+const applyClearFormat = () => cmd().clearFormat().apply();
+</script>
+```
+
 ---
 
 ## Content Management Methods
 
 ### save()
 
-Persists the current editor content into the component's `value` property. Calling `save()` ensures the editor's value is synchronized with any external bindings or properties.
+Persists the current editor content into the `value` property (in the configured `valueFormat`) without raising `change`.
 
 ```html
 <template>
@@ -307,22 +468,21 @@ import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej
 const editor = ref(null);
 
 const addToolbarItem = () => {
-  editor.value.updateToolbarItems([
+  editor.value.ej2Instances.updateToolbarItems([
     { action: 'add', item: 'Italic', index: 1 }
   ]);
 };
 
 const removeToolbarItem = () => {
-  editor.value.updateToolbarItems([
-    { action: 'remove', item: 'Strikethrough' }
+  editor.value.ej2Instances.updateToolbarItems([
+    { action: 'remove', index: 3, itemId: 'Strikethrough' }
   ]);
 };
 
 const reorderToolbarItems = () => {
-  editor.value.updateToolbarItems([
-    { action: 'add', item: 'Bold', index: 0 },
-    { action: 'add', item: 'Italic', index: 1 },
-    { action: 'add', item: 'Underline', index: 2 }
+  editor.value.ej2Instances.updateToolbarItems([
+    { action: 'remove', index: 1, itemId: 'Italic' },
+    { action: 'add', item: 'Italic', index: 0 }
   ]);
 };
 </script>
@@ -330,29 +490,93 @@ const reorderToolbarItems = () => {
 
 ### Update Actions
 
-| Action | Purpose |
-| --- | --- |
-| `'add'` | Add an item to the toolbar at the specified index |
-| `'remove'` | Remove an item from the toolbar by name |
-| `'enableItems'` | Enable toolbar items (make them clickable) |
-| `'disableItems'` | Disable toolbar items (make them inactive) |
+| `action` | Fields | Effect |
+| --- | --- | --- |
+| `'add'` | `index: number`, `item: ToolbarItem` | Inserts a built-in name or custom item at `index`. |
+| `'remove'` | `index: number`, `itemId: string` | Removes the item. |
+| `'show'` / `'hide'` | `itemId: string` | Shows or hides the item. |
+| `'enable'` / `'disable'` | `itemId: string` | Enables or disables the item. |
 
-### Update Parameters
-
-```typescript
-interface ToolbarItemUpdate {
-  action: 'add' | 'remove' | 'enableItems' | 'disableItems';
-  item?: string;              // Item name (e.g., 'Bold', 'Italic')
-  index?: number;             // Index for 'add' action
-  items?: string[];           // Array of items for bulk enable/disable
-}
-```
+`itemId` is the built-in item name (for example `'Bold'`) or the `id` / `actionId` of a custom item. An added item still needs its extension loaded.
 
 **Use cases:**
 - Show/hide toolbar items based on user permissions
 - Enable/disable items based on selection or content state
 - Dynamically adjust available tools for different editing modes
 - Reorder tools to match user preferences or workflows
+
+---
+
+## Lifecycle and Other Methods
+
+All methods are called on `editor.value.ej2Instances`.
+
+| Method | Description |
+| --- | --- |
+| `reset()` | Restores the initial `value` (an empty document when none was given). |
+| `getMarkdown()` | Returns the content as Markdown. Needs `markdownExtension`; otherwise returns an empty string. |
+| `selectRange(range)` | Selects a DOM `Range` inside the editable element. Ranges outside the editor are ignored. |
+| `closeDialog(type)` | Closes the Insert Link, Image, Audio, Video or Table dialog. There is no public method to open them. |
+| `executeAIPrompt(prompt, mode)` | Opens the AI Chat sidebar and sends a prompt. Needs `aiAssistExtension` and `aiAssistSettings.provider`. |
+| `refresh()` | Re-renders the component after a settings property is changed on the instance. |
+| `destroy()` | Releases resources and raises `destroyed`. Vue calls it automatically on unmount, so call it only to tear down early. |
+
+`focusIn()` raises `focus` with `source: 'Method'`. `focusOut()` flushes a pending `change` and raises `blur`. `getDocument()` returns the content as an `EditorDocument` JSON object (or `null`).
+
+```js
+const markdown = editor.value.ej2Instances.getMarkdown();
+
+const paragraph = editor.value.ej2Instances.element.querySelector('p');
+if (paragraph) {
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  editor.value.ej2Instances.selectRange(range);
+  editor.value.ej2Instances.commands().bold().apply();
+}
+
+editor.value.ej2Instances.executeAIPrompt('Summarize this document in three bullet points', 'Document');
+```
+
+```js
+import { DialogType } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+editor.value.ej2Instances.closeDialog(DialogType.InsertImage);
+```
+
+---
+
+## UI Feature APIs
+
+`editor.value.ej2Instances.ui` groups the feature APIs. Each getter returns `undefined` when its extension is not loaded, so use optional chaining.
+
+| API | Members |
+| --- | --- |
+| `ui.print()` | Prints the content. Throws if `printExtension` is not loaded. |
+| `ui.sourceCode` | `show()`, `hide()`, `toggle()` |
+| `ui.fullScreen` | `enter()`, `exit()`, `toggle()` |
+| `ui.importExport` | `exportPdf()`, `exportWord()`, `exportHtml()`, `exportMarkdown()` |
+| `ui.counter` | `getCharacterCount()`, `getWordCount()` |
+| `ui.comment`, `ui.trackChanges`, `ui.versionHistory` | See the feature references |
+
+```js
+const ui = editor.value.ej2Instances.ui;
+ui.fullScreen?.toggle();
+const words = ui.counter?.getWordCount() ?? 0;
+```
+
+---
+
+## Settings Object Property Access
+
+Settings can also be read and written on the instance. Call `refresh()` afterwards when the property needs a re-render.
+
+| Property | Example |
+| --- | --- |
+| `toolbarSettings.type` | `ej.toolbarSettings.type = 'Expanded'; ej.refresh();` |
+| `toolbarSettings.enableFloating` | `ej.toolbarSettings.enableFloating = false; ej.refresh();` |
+| `listSettings.checklistType` | `ej.listSettings.checklistType = 'Square';` |
+
+Here `ej` is `editor.value.ej2Instances`.
 
 ---
 
@@ -459,26 +683,28 @@ const blurEditor = () => {
 };
 
 const addToolbarItem = () => {
-  editor.value.updateToolbarItems([
+  editor.value.ej2Instances.updateToolbarItems([
     { action: 'add', item: 'Italic', index: 1 }
   ]);
   log('✓ Added Italic to toolbar');
 };
 
 const removeToolbarItem = () => {
-  editor.value.updateToolbarItems([
-    { action: 'remove', item: 'Strikethrough' }
+  editor.value.ej2Instances.updateToolbarItems([
+    { action: 'remove', index: 3, itemId: 'Strikethrough' }
   ]);
   log('✓ Removed Strikethrough from toolbar');
 };
 
 const toggleToolbarItems = () => {
-  editor.value.updateToolbarItems([
-    { action: 'disableItems', items: ['Bold', 'Italic'] }
+  editor.value.ej2Instances.updateToolbarItems([
+    { action: 'disable', itemId: 'Bold' },
+    { action: 'disable', itemId: 'Italic' }
   ]);
   setTimeout(() => {
-    editor.value.updateToolbarItems([
-      { action: 'enableItems', items: ['Bold', 'Italic'] }
+    editor.value.ej2Instances.updateToolbarItems([
+      { action: 'enable', itemId: 'Bold' },
+      { action: 'enable', itemId: 'Italic' }
     ]);
     log('✓ Toggled Bold/Italic disabled state');
   }, 2000);
@@ -535,6 +761,20 @@ When defining custom shortcuts, follow these conventions:
 | `undo` | `ctrl+z` |
 | `redo` | `ctrl+shift+z` |
 | `clear-format` | `ctrl+shift+r` |
+| `toolbar-focus` | `alt+f10` |
+| `audio` | `ctrl+shift+a` |
+| `video` | `ctrl+alt+v` |
+| `indents` | `tab` |
+| `outdents` | `shift+tab` |
+| `inlinecode` | `ctrl+e` |
+| `uppercase` | `ctrl+shift+u` |
+| `lowercase` | `ctrl+shift+l` |
+| `comment` | `ctrl+alt+m` |
+| `track-changes` | `ctrl+shift+y` |
+| `source-code` | `ctrl+shift+h` |
+| `full-screen` | `ctrl+shift+f` |
+| `find` | `ctrl+f` |
+| `replace` | `ctrl+h` |
 
 ### Configuration Example
 
@@ -548,6 +788,7 @@ When defining custom shortcuts, follow these conventions:
       • Code Block: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>
     </p>
     <ejs-richtexteditor-ui
+      :extensions="extensions"
       :toolbarSettings="toolbarSettings"
       :keyBindings="keyBindings"
       placeholder="Type something... Try the custom keyboard shortcuts!">
@@ -556,8 +797,9 @@ When defining custom shortcuts, follow these conventions:
 </template>
 
 <script setup>
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
+const extensions = [standardExtension];
 const toolbarSettings = {
   items: [
     'Bold', 'Italic', 'Underline', 'Strikethrough', '|',
@@ -574,8 +816,8 @@ const keyBindings = {
   image: 'ctrl+alt+i',          // Changed from ctrl+shift+i
   'code-block': 'ctrl+shift+c', // Changed from ctrl+shift+b
   table: 'ctrl+alt+t',          // Changed from ctrl+shift+e
-  'bullet-list': 'ctrl+shift+comma', // New custom binding
-  'ordered-list': 'ctrl+shift+period'  // New custom binding
+  'unordered-list': 'ctrl+alt+u', // Changed from ctrl+alt+o
+  'ordered-list': 'ctrl+alt+n'    // Changed from ctrl+shift+o
 };
 </script>
 ```
@@ -600,3 +842,17 @@ Default shortcuts use standard cross-platform modifier keys that automatically a
 | **macOS** | <kbd>⌘ (Cmd)</kbd> | <kbd>⇧ (Shift)</kbd> | <kbd>⌥ (Option)</kbd> |
 
 **Note:** In documentation and examples, we use the Windows/Linux notation. On macOS, automatically substitute <kbd>Ctrl</kbd> → <kbd>⌘</kbd>, <kbd>Alt</kbd> → <kbd>⌥</kbd>, and <kbd>Shift</kbd> remains the same.
+
+---
+
+## Documented Types
+
+| Type | Shape |
+| --- | --- |
+| `ColorCommand` | `{ color: string }` |
+| `CodeBlockCommand` | `{ language: string }` |
+| `CalloutCommand` | `{ callout: 'info' \| 'success' \| 'warning' \| 'error' \| 'note' }` |
+| `ToggleCollapsiblePayload` | `{ triggerType: 'paragraph' \| 'heading', level?: 1 \| 2 \| 3 \| 4 }` |
+| `ToolbarItemUpdate` | Union of add, remove, show, hide, enable and disable updates (see Update Actions) |
+| `EditorKeyBindingAction` | Keys accepted by `keyBindings` (see Shortcut Command Names) |
+| `EditorDocument` | JSON document model, the `value` shape when `valueFormat` is `'json'` |

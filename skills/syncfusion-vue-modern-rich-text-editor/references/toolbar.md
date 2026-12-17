@@ -19,7 +19,26 @@ The toolbar is the primary interaction surface for formatting commands in the Mo
 
 ## Overview
 
-The toolbar is configured through the `toolbarSettings` property on the `RichTextEditorUI` component. It controls which formatting commands are available, how they are laid out, and how the toolbar behaves when the editor is scrolled.
+The toolbar is configured through the `toolbarSettings` property on the `RichTextEditorUI` component. It controls which formatting commands are available, how they are laid out, and how the toolbar behaves when the editor is scrolled. The Quick Toolbar is a contextual popup next to the current selection, configured through `quickToolbarSettings`.
+
+A toolbar item is shown only when the extension that owns it is loaded through the `extensions` prop (`:extensions="extensions"`); loading an extension or preset never adds items to the toolbar by itself. All types and extension handles (`ToolbarSettingsModel`, `UpdatedToolbarStatusEventArgs`, `standardExtension`, ...) can be imported from `@syncfusion/ej2-vue-richtexteditor-ui`, which re-exports `@syncfusion/ej2-richtexteditor-ui`.
+
+Settings-level callbacks (`itemClicked`, `updatedToolbarStatus`) live inside the `toolbarSettings` object. They are not props or events of `<ejs-richtexteditor-ui>`; there is no `:itemClicked` prop on the component.
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enable` | `boolean` | `true` | Renders the toolbar. `false` destroys the toolbar module (see pitfalls). |
+| `items` | `ToolbarItem[]` | see [Default Items](#default-items) | Items in order. `'\|'` is a separator. |
+| `type` | `ToolbarType` | `'Auto'` | Overflow behavior. |
+| `position` | `ToolbarPosition` | `'Top'` | Toolbar above or below the content. |
+| `enableFloating` | `boolean` | `true` | Keeps the toolbar visible (sticky) while its scroll parent scrolls. |
+| `floatingOffset` | `number` | `0` | Pixels from the top of the viewport while floating. |
+| `itemClicked` | event | - | Raised for every main-toolbar and quick-toolbar item click. |
+| `updatedToolbarStatus` | event | - | Raised after the toolbar state is synced with the current selection. |
+
+`ToolbarItem` accepts four forms: a built-in name (`'Bold'`), a built-in with overrides (`{ item: 'Bold', tooltipText: 'Strong' }`, any EJ2 Toolbar `ItemModel` field except `id`), a custom item (`{ actionId: 'save', prefixIcon: 'e-icons e-save' }`) and the separator `'|'`.
+
+Every item id must be unique. A duplicate (for example `'Bold'` twice, or two custom items with the same `actionId`) throws `ToolbarInitializationError` and rejects the whole items list.
 
 ---
 
@@ -32,13 +51,16 @@ Configure the toolbar by setting `toolbarSettings` with an `items` array contain
 ```html
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :toolbarSettings="toolbarSettings"
     placeholder="Type something ...">
   </ejs-richtexteditor-ui>
 </template>
 
 <script setup>
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
 
 const toolbarSettings = {
   items: [
@@ -59,12 +81,14 @@ const toolbarSettings = {
 The default toolbar items are:
 
 ```
-['Bold','Italic','Underline','Strikethrough','|','Formats','Alignment','BulletList','NumberedList','|','Link','Image','Table','|','Undo','Redo']
+['Undo','Redo','|','Bold','Italic','Underline','Strikethrough','|','Formats','Quote','|','NumberFormatList','BulletFormatList','|','Link','|','HorizontalLine','InlineCode']
 ```
+
+These equal the toolbar items of `basicExtension`, which loads when `extensions` is omitted or `[]`. Loading `standardExtension` does not change the default items; list the items you want.
 
 ### Disabling the Toolbar
 
-To disable the toolbar entirely (when driving the editor with your own UI), set `enable` to `false`:
+To disable the toolbar entirely (when driving the editor with your own UI), set `enable` to `false`. The editor stays fully usable programmatically:
 
 ```html
 <script setup>

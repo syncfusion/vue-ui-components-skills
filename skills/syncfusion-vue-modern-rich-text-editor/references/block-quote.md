@@ -16,7 +16,13 @@ A block quote wraps the current block in a `<blockquote>` element to visually se
 The Modern Rich Text Editor exposes the block quote through:
 - **Toolbar:** `Quote` built-in toolbar identifier
 - **Slash Commands:** `Blockquote` slash-command entry
-- **Keyboard Shortcut:** Access via commands builder
+
+| Public Surface | Identifier | Dispatched Command |
+|---|---|---|
+| Toolbar item | `Quote` | `blockQuote` |
+| Slash command | `Blockquote` | `blockQuote` |
+
+`Quote` belongs to `quoteExtension`, which is part of `basicExtension` (the default when `extensions` is omitted). The slash-command popup needs `slashCommandExtension`, which is part of `standardExtension`.
 
 ---
 
@@ -47,11 +53,13 @@ const toolbarSettings = {
 };
 ```
 
-To expose block quotes through the slash-command popup, enable `slashCommandSettings` and include `Blockquote`:
+To expose block quotes through the slash-command popup, load `slashCommandExtension` (included in `standardExtension`) and include `Blockquote` in `slashCommandSettings.items`:
 
 ```ts
+import { standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
 const slashCommandSettings = {
-  enable: true,
   items: ['Blockquote']
 };
 ```
@@ -62,9 +70,10 @@ const slashCommandSettings = {
 
 Complete example with block quote support via toolbar and slash commands:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :toolbarSettings="toolbarSettings"
     :slashCommandSettings="slashCommandSettings"
     placeholder="Quote a passage...">
@@ -72,10 +81,9 @@ Complete example with block quote support via toolbar and slash commands:
 </template>
 
 <script setup>
-import { provide } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi, SlashCommand } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-provide('richtexteditor-ui', [SlashCommand]);
+const extensions = [standardExtension];
 
 const toolbarSettings = {
   items: [
@@ -87,7 +95,6 @@ const toolbarSettings = {
 };
 
 const slashCommandSettings = {
-  enable: true,
   items: ['Blockquote']
 };
 </script>
@@ -99,3 +106,6 @@ const slashCommandSettings = {
 3. Or type `/blockquote` to access via slash command
 4. Click or execute again to remove the blockquote formatting
 
+Slash command is an extension. If `slashCommandExtension` is not loaded, the popup is not available even when `slashCommandSettings.items` is set. Slash items whose own extension is missing are dropped with a dev-mode warning. See [features.md](features.md) for the full slash command setup and its `itemSelect` event.
+
+For the other block formats see [codeblock.md](codeblock.md), [callout.md](callout.md), [collapsible.md](collapsible.md), and [toolbar.md](toolbar.md).

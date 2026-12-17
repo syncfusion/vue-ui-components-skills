@@ -56,6 +56,10 @@ The `callout` command accepts a `CalloutCommand` payload where the `callout` pro
 | Slash command | `Error` | `callout` | `'error'` |
 | Slash command | `Note` | `callout` | `'note'` |
 
+The callout-variant children `CalloutInfo`, `CalloutSuccess`, `CalloutWarning`, `CalloutError`, and `CalloutNote` are also accepted as identifiers in the Text Quick Toolbar array — see [toolbar.md](toolbar.md).
+
+Callouts need `calloutExtension` (part of `standardExtension`). Slash command is also an extension: if `slashCommandExtension` is not loaded, the slash-command popup is not available even when `slashCommandSettings.items` is set. See [features.md](features.md) for the full slash command setup.
+
 ---
 
 ## Basic Configuration
@@ -76,11 +80,13 @@ const toolbarSettings = {
 
 ### Slash Command Configuration
 
-To surface the variants through the slash-command popup, enable `slashCommandSettings` and list the matching entries:
+To surface the variants through the slash-command popup, load `standardExtension` and list the matching entries in `slashCommandSettings.items`:
 
 ```ts
+import { standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
 const slashCommandSettings = {
-  enable: true,
   items: [
     'Info', 'Success', 'Warning', 'Error', 'Note'
   ]
@@ -93,9 +99,10 @@ const slashCommandSettings = {
 
 Complete example with callout support via toolbar and slash commands:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :toolbarSettings="toolbarSettings"
     :slashCommandSettings="slashCommandSettings"
     placeholder="Type / for slash commands...">
@@ -103,10 +110,9 @@ Complete example with callout support via toolbar and slash commands:
 </template>
 
 <script setup>
-import { provide } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi, SlashCommand } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-provide('richtexteditor-ui', [SlashCommand]);
+const extensions = [standardExtension];
 
 const toolbarSettings = {
   items: [
@@ -117,7 +123,6 @@ const toolbarSettings = {
 };
 
 const slashCommandSettings = {
-  enable: true,
   items: [
     'Info', 'Success', 'Warning', 'Error', 'Note'
   ]
@@ -147,21 +152,18 @@ Each callout variant displays with distinct visual styling (colors, icons) to in
 
 ### CalloutCommandBuilder
 
-Insert callout blocks (Info, Warning, Error, Success, Note).
+Builder for the callout command. Sets the callout variant (info | warning | error | success | note) before dispatching the toggle to the headless editor.
 
 **Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/calloutcommandbuilder`
 
+**Methods:**
+- `callout(variant: 'info' | 'success' | 'warning' | 'error' | 'note'): this` — Set the callout variant. Returns `this`.
+- `apply(): void` — Execute the callout command with set options. Returns `void`.
+
 **Usage Example:**
 
-```typescript
-editor.value?.executeCommand({
-  command: 'Callout',
-  value: {
-    type: 'warning',
-    title: 'Warning',
-    content: 'This is important information'
-  }
-});
+```ts
+editor.value.ej2Instances.commands().callout().callout('warning').apply();
 ```
 
 ---
@@ -169,6 +171,8 @@ editor.value?.executeCommand({
 ## Related Documentation
 
 - [Formatting](formatting.md)
+- [Block Quote](block-quote.md)
+- [Code Block](codeblock.md)
+- [Collapsible](collapsible.md)
 - [Editor Methods](editor-methods.md)
 - [Getting Started](getting-started.md)
-

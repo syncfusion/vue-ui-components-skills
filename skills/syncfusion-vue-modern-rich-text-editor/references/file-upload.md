@@ -13,12 +13,17 @@
 
 ## Overview
 
-The Modern Rich Text Editor provides comprehensive file upload functionality for images and other media with a complete event lifecycle. Handle files at different stages:
+The Modern Rich Text Editor raises a typed event lifecycle for image uploads. Only the `Image` feature uses it, so every event argument carries `source` (`'Image'`) and one handler can branch on it. Image upload needs `imageExtension`, which is part of `standardExtension` (not `basicExtension`).
 
-- **Before Upload** — `fileSelected` event for validation
-- **During Upload** — `fileUploading` event for customization
-- **After Upload** — `fileUploadSuccess` or `fileUploadFailed` events
-- **Removal** — `fileRemoving` event for cleanup
+- **Drop or paste** — `beforeFileDrop` is declared, but the current source never raises it
+- **Selection** — `fileSelected` (file dialog)
+- **Before upload** — `beforeFileUpload`, then `fileUploading` for each request
+- **Outcome** — `fileUploadSuccess` or `fileUploadFailed`
+- **Removal** — `fileRemoving` when an uploaded image is removed
+
+The upload form field name is `UploadFiles`. The server returns the file name, which is combined with `imageSettings.imageUrl`. Without `uploadUrl`, no request is made and `imageSettings.saveFormat` (`'Blob'` or `'Base64'`) creates a local image source.
+
+Use `beforeCommandExecute` / `commandExecuted` for command hooks. See [Images](image.md) for the full image configuration.
 
 ---
 
@@ -26,20 +31,21 @@ The Modern Rich Text Editor provides comprehensive file upload functionality for
 
 ### Image Types
 
-Default allowed image types:
+Default allowed image types (`imageSettings.allowedTypes`):
 - `.jpg`, `.jpeg` — JPEG images
 - `.png` — PNG images
-- `.gif` — Animated GIFs
+- `.gif` — GIF images
 - `.bmp` — Bitmap images
 - `.webp` — WebP images
-- `.svg` — SVG images (vector)
+
+Other types (for example `.svg`) are rejected unless you add them to `allowedTypes`.
 
 ### Configuration
 
-```typescript
+```js
 const imageSettings = {
   allowedTypes: ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'],
-  maxFileSize: 30000000  // 30MB in bytes
+  maxFileSize: 30000000  // 30MB in bytes (default)
 };
 ```
 
@@ -49,24 +55,29 @@ const imageSettings = {
 
 ### Image Settings
 
-```typescript
-const imageSettings = ref({
+```js
+const imageSettings = {
   // File type restrictions
   allowedTypes: ['.jpg', '.png', '.gif'],
-  
+
   // Maximum file size (in bytes)
   maxFileSize: 5000000,  // 5MB
-  
-  // Upload URL (server endpoint)
-  url: 'https://your-api.com/upload',
-  
-  // Save URL (for database storage)
-  saveUrl: 'https://your-api.com/save',
-  
-  // Remove URL (for deletion)
-  removeUrl: 'https://your-api.com/remove'
-});
+
+  // Server endpoint that receives the upload
+  uploadUrl: 'https://your-api.com/upload',
+
+  // Server endpoint called when an uploaded image is removed
+  removeUrl: 'https://your-api.com/remove',
+
+  // Public base URL combined with the file name the server returns
+  imageUrl: '/uploads/',
+
+  // Local representation when uploadUrl is not set: 'Blob' or 'Base64'
+  saveFormat: 'Blob'
+};
 ```
+
+Pass it as a plain object: `:imageSettings="imageSettings"`. Use `uploadUrl`, `removeUrl` and `imageUrl`.
 
 ---
 
@@ -74,94 +85,67 @@ const imageSettings = ref({
 
 ### Complete Event Lifecycle Example
 
+Events are bound as props (`:fileSelected="..."`), the same way as the other editor events.
+
 ```vue
 <template>
-  <div>
-    <ejs-richtexteditor-ui
-      :imageSettings="imageSettings"
-      @fileSelected="onFileSelected"
-      @fileUploading="onFileUploading"
-      @fileUploadSuccess="onFileUploadSuccess"
-      @fileUploadFailed="onFileUploadFailed"
-      @fileRemoving="onFileRemoving">
-    </ejs-richtexteditor-ui>
-  </div>
+  <ejs-richtexteditor-ui
+    :extensions="extensions"
+    :imageSettings="imageSettings"
+    :fileSelected="onFileSelected"
+    :beforeFileUpload="onBeforeFileUpload"
+    :fileUploading="onFileUploading"
+    :fileUploadSuccess="onFileUploadSuccess"
+    :fileUploadFailed="onFileUploadFailed"
+    :fileRemoving="onFileRemoving">
+  </ejs-richtexteditor-ui>
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-const imageSettings = ref({
+const extensions = [standardExtension];
+
+const imageSettings = {
   allowedTypes: ['.jpg', '.png', '.gif'],
-  maxFileSize: 5000000
-});
+  maxFileSize: 5000000,
+  uploadUrl: 'https://your-api.com/upload',
+  removeUrl: 'https://your-api.com/remove',
+  imageUrl: '/uploads/'
+};
 
-// Stage 1: File Selection - Validate before upload
+// Stage 1: file selection - validate before upload
 const onFileSelected = (args) => {
-  console.log('Files selected:', args.files);
-  
-  // Validate file count
-  if (args.files.length > 5) {
-    console.warn('Too many files selected');
+  const tooBig = args.filesData.some((file) => file.size > imageSettings.maxFileSize);
+  if (args.filesData.length > 5 || tooBig) {
     args.cancel = true;
-    return;
-  }
-  
-  // Validate file size
-  for (const file of args.files) {
-    if (file.size > imageSettings.value.maxFileSize) {
-      console.warn(`File ${file.name} exceeds size limit`);
-      args.cancel = true;
-    }
   }
 };
 
-// Stage 2: Uploading - Customize upload data
+// Stage 2: before upload - add form data or headers once per upload
+const onBeforeFileUpload = (args) => {
+  args.customFormData = [{ userId: 'user123' }];
+};
+
+// Stage 3: uploading - per request customization
 const onFileUploading = (args) => {
-  console.log(`Uploading: ${args.file.name}`);
-  
-  // Add custom headers or form data
-  if (args.customFormData) {
-    args.customFormData.append('userId', 'user123');
-    args.customFormData.append('timestamp', new Date().toISOString());
-  }
+  args.currentRequest?.setRequestHeader('Authorization', 'Bearer <token>');
+  console.log('Uploading:', args.fileData?.name);
 };
 
-// Stage 3: Upload Success - Handle successful upload
+// Stage 4: success
 const onFileUploadSuccess = (args) => {
-  console.log(`Upload successful: ${args.file.name}`);
-  console.log('Response:', args.response);
-  
-  // Handle server response
-  if (args.statusCode === 200) {
-    const imageUrl = args.response.imageUrl;
-    console.log('Image URL:', imageUrl);
-  }
+  console.log(args.source, 'uploaded:', args.file?.name, args.statusText);
 };
 
-// Stage 4: Upload Failed - Handle errors
+// Stage 5: failure
 const onFileUploadFailed = (args) => {
-  console.error(`Upload failed for ${args.file.name}`);
-  console.error('Error:', args.error);
-  
-  // Show user-friendly error messages
-  if (args.statusCode === 413) {
-    alert('File is too large');
-  } else if (args.statusCode === 415) {
-    alert('File type not supported');
-  } else {
-    alert(`Upload failed: ${args.error.message}`);
-  }
+  console.error('Upload failed:', args.file?.name, args.statusText);
 };
 
-// Stage 5: Removing - Confirm before deletion
+// Stage 6: removal - confirm before deletion
 const onFileRemoving = (args) => {
-  console.log(`Removing file: ${args.file.name}`);
-  
-  // Confirm before deletion
-  const confirmed = confirm(`Delete ${args.file.name}?`);
-  if (!confirmed) {
+  if (!confirm(`Delete ${args.src}?`)) {
     args.cancel = true;
   }
 };
@@ -177,6 +161,7 @@ const onFileRemoving = (args) => {
 ```vue
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :toolbarSettings="toolbarSettings"
     :imageSettings="imageSettings"
     placeholder="Insert images using the Image button...">
@@ -184,17 +169,14 @@ const onFileRemoving = (args) => {
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-const toolbarSettings = ref({
-  items: ['Image']
-});
-
-const imageSettings = ref({
+const extensions = [standardExtension];
+const toolbarSettings = { items: ['Image'] };
+const imageSettings = {
   allowedTypes: ['.jpg', '.png', '.gif'],
   maxFileSize: 30000000
-});
+};
 </script>
 ```
 
@@ -203,29 +185,29 @@ const imageSettings = ref({
 ```vue
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :imageSettings="imageSettings"
-    @fileSelected="validateFiles"
-    @fileUploadSuccess="handleSuccess"
-    @fileUploadFailed="handleError">
+    :fileSelected="validateFiles"
+    :fileUploadSuccess="handleSuccess"
+    :fileUploadFailed="handleError">
   </ejs-richtexteditor-ui>
 </template>
 
 <script setup>
-const imageSettings = ref({
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
+const imageSettings = {
   allowedTypes: ['.jpg', '.png'],
-  maxFileSize: 5000000  // 5MB
-});
+  maxFileSize: 5000000,  // 5MB
+  uploadUrl: 'https://your-api.com/upload',
+  imageUrl: '/uploads/'
+};
 
 const validateFiles = (args) => {
-  args.files.forEach(file => {
-    // Check file type
+  args.filesData.forEach((file) => {
     const ext = '.' + file.name.split('.').pop().toLowerCase();
-    if (!imageSettings.value.allowedTypes.includes(ext)) {
-      args.cancel = true;
-    }
-    
-    // Check file size
-    if (file.size > imageSettings.value.maxFileSize) {
+    if (!imageSettings.allowedTypes.includes(ext) || file.size > imageSettings.maxFileSize) {
       args.cancel = true;
     }
   });
@@ -245,168 +227,202 @@ const handleError = (args) => {
 
 ## API References
 
+All event argument types are exported from `@syncfusion/ej2-vue-richtexteditor-ui`.
+
 ### FileSelectedEventArgs
 
-Event arguments fired when a file is selected for upload.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fileselectedeventargs`
+Event args for `fileSelected`. Extends the ej2 `SelectedEventArgs` with the `source` field.
 
 **Properties:**
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `files` | `File[]` | Selected file objects |
-| `cancel` | `boolean` | Set to true to cancel upload |
+#### `cancel` (boolean)
+Defines whether the current action can be prevented.
 
-**Usage Example:**
+#### `currentRequest` ({ [key: string]: string }[])
+Set the current request header to the XMLHttpRequest instance.
 
-```vue
-<script setup>
-const onFileSelected = (args) => {
-  console.log('Files selected:', args.files);
-  
-  // Validate file size
-  for (const file of args.files) {
-    if (file.size > 5000000) {
-      console.warn(`File ${file.name} exceeds size limit`);
-      args.cancel = true;
-    }
-  }
-};
-</script>
-```
+#### `customFormData` ({ [key: string]: Object }[])
+Additional data in key and value pair format that will be submitted to the upload action.
+
+#### `event` (MouseEvent|TouchEvent|DragEvent|ClipboardEvent)
+Returns the original event arguments.
+
+#### `filesData` (FileInfo[])
+Returns the list of selected files.
+
+#### `isCanceled` (boolean)
+Specifies whether the file selection has been canceled.
+
+#### `isModified` (boolean)
+Determines whether the file list generates based on the modified data.
+
+#### `modifiedFilesData` (FileInfo[])
+Specifies the modified files data to generate the file items. Depends on `isModified`.
+
+#### `progressInterval` (string)
+Specifies the step value to the progress bar.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
+
+---
+
+### BeforeFileUploadEventArgs
+
+Event args for `beforeFileUpload`. Extends the ej2 `BeforeUploadEventArgs` with the `source` field.
+
+**Properties:**
+
+#### `cancel` (boolean)
+Defines whether the current action can be prevented.
+
+#### `currentRequest` ({ [key: string]: string }[])
+Returns the XMLHttpRequest instance headers.
+
+#### `customFormData` ({ [key: string]: Object }[])
+Additional data in key/value pairs to submit to the upload action.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
 
 ---
 
 ### FileUploadingEventArgs
 
-Event arguments fired during file upload.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fileuploadingeventargs`
+Event args for `fileUploading`. Extends the ej2 `UploadingEventArgs` with the `source` field.
 
 **Properties:**
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `file` | `File` | Current file being uploaded |
-| `cancel` | `boolean` | Set to true to cancel upload |
-| `customFormData` | `FormData` | Add custom data to form |
+#### `cancel` (boolean)
+Defines whether the current action can be prevented.
 
-**Usage Example:**
+#### `chunkSize` (number)
+Returns the chunk size in bytes if the chunk upload is enabled.
 
-```vue
-<script setup>
-const onFileUploading = (args) => {
-  console.log(`Uploading: ${args.file.name}`);
-  
-  // Add custom headers or data
-  if (args.customFormData) {
-    args.customFormData.append('userId', 'user123');
-    args.customFormData.append('timestamp', new Date().toISOString());
-  }
-};
-</script>
-```
+#### `currentChunkIndex` (number)
+Returns the index of the current chunk if the chunk upload is enabled.
+
+#### `currentRequest` (XMLHttpRequest)
+Returns the XMLHttpRequest instance associated with the upload action.
+
+#### `customFormData` ({ [key: string]: Object }[])
+Additional data in key and value pair format that will be submitted to the upload action.
+
+#### `fileData` (FileInfo)
+Returns the file that will be uploaded.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
 
 ---
 
 ### FileUploadSuccessEventArgs
 
-Event arguments fired when file upload succeeds.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fileuploadsuccesseventargs`
+Event args for `fileUploadSuccess`. Extends the ej2 `SuccessEventArgs` with the `source` field.
 
 **Properties:**
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `file` | `File` | Uploaded file object |
-| `response` | `any` | Server response |
-| `statusCode` | `number` | HTTP status code |
+#### `chunkIndex` (number)
+Returns the upload chunk index.
 
-**Usage Example:**
+#### `chunkSize` (number)
+Returns the upload chunk size.
 
-```vue
-<script setup>
-const onFileUploadSuccess = (args) => {
-  console.log(`Upload successful: ${args.file.name}`);
-  console.log('Response:', args.response);
-  
-  // Handle server response
-  if (args.statusCode === 200) {
-    const imageUrl = args.response.imageUrl;
-    console.log('Image URL:', imageUrl);
-  }
-};
-</script>
-```
+#### `e` (object)
+Returns the original event arguments.
+
+#### `event` (object)
+Returns the original event arguments.
+
+#### `file` (FileInfo)
+Returns the details about the upload file.
+
+#### `operation` (string)
+Returns the upload event operation.
+
+#### `response` (ResponseEventArgs)
+Returns the server response details.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
+
+#### `statusText` (string)
+Returns the upload status.
+
+#### `totalChunk` (number)
+Returns the total chunk size.
 
 ---
 
 ### FileUploadFailedEventArgs
 
-Event arguments fired when file upload fails.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fileuploadfailedeventargs`
+Event args for `fileUploadFailed`. Extends the ej2 `FailureEventArgs` with the `source` field.
 
 **Properties:**
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `file` | `File` | Failed file object |
-| `error` | `Error` | Error details |
-| `statusCode` | `number` | HTTP status code |
+#### `chunkIndex` (number)
+Returns the upload chunk index.
 
-**Usage Example:**
+#### `chunkSize` (number)
+Returns the upload chunk size.
 
-```vue
-<script setup>
-const onFileUploadFailed = (args) => {
-  console.error(`Upload failed for ${args.file.name}`);
-  console.error('Error:', args.error);
-  console.error('Status code:', args.statusCode);
-  
-  // Show user-friendly error message
-  if (args.statusCode === 413) {
-    alert('File is too large');
-  } else if (args.statusCode === 415) {
-    alert('File type not supported');
-  }
-};
-</script>
-```
+#### `e` (object)
+Returns the original event arguments.
+
+#### `event` (object)
+Returns the original event arguments.
+
+#### `file` (FileInfo)
+Returns the details about the upload file.
+
+#### `operation` (string)
+Returns the upload event operation.
+
+#### `response` (ResponseEventArgs)
+Returns the server response details.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
+
+#### `statusText` (string)
+Returns the upload status.
+
+#### `totalChunk` (number)
+Returns the total chunk size.
 
 ---
 
 ### FileRemovingEventArgs
 
-Event arguments fired before a file is removed.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fileremovingeventargs`
+Event args for `fileRemoving`. Raised before a previously uploaded image is removed (client-side `URL.revokeObjectURL` for `saveFormat: 'Blob'`, or before the `removeUrl` POST for server-side removal). Set `args.cancel = true` to keep the image; both the Blob revocation and the `removeUrl` POST are skipped.
 
 **Properties:**
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `file` | `File` | File to be removed |
-| `cancel` | `boolean` | Set to true to prevent removal |
-| `imageUrl` | `string` | URL of image being removed |
+#### `cancel` (boolean)
+Cancels the removal.
 
-**Usage Example:**
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
 
-```vue
-<script setup>
-const onFileRemoving = (args) => {
-  console.log(`Removing file: ${args.file.name}`);
-  
-  // Confirm before deletion
-  const confirmed = confirm(`Delete ${args.file.name}?`);
-  if (!confirmed) {
-    args.cancel = true;
-  }
-};
-</script>
-```
+#### `src` (string)
+Source URL of the image being removed.
+
+---
+
+### BeforeFileDropEventArgs
+
+Event args for `beforeFileDrop`, meant to be raised when files are dropped or pasted onto the editable area. The type is declared, but the current source never raises the event, so do not rely on it.
+
+**Properties:**
+
+#### `cancel` (boolean)
+Cancels the drop pipeline.
+
+#### `files` (FileList)
+Files dropped onto or pasted into the editor.
+
+#### `source` (string)
+The editor feature the sub-component belongs to (for example `'Image'`). Undefined for generic sub-components that are not tied to a specific feature.
 
 ---
 

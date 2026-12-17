@@ -13,6 +13,8 @@
 - [WBS Column](#wbs-column)
 - [Checkbox Column](#checkbox-column)
 - [Responsive Columns](#responsive-columns)
+- [Stacked Headers](#stacked-headers)
+- [Aggregate Columns](#aggregate-columns)
 
 ## Defining Columns
 
@@ -376,3 +378,83 @@ Hide columns on smaller screens using `hideAtMedia`:
 ```js
 { field: 'Duration', headerText: 'Duration', width: 80, hideAtMedia: '(max-width: 768px)' }
 ```
+
+## Stacked Headers
+
+Nested `columns` entries group child columns below a common parent header. Headers may contain multiple levels.
+
+```vue
+<ejs-gantt :columns="columns" :allowSorting="true" :allowFiltering="true"
+  :allowResizing="true" :allowReordering="true"></ejs-gantt>
+
+<script setup>
+const columns = [
+  { field: 'TaskID', headerText: 'ID', width: 80 },
+  {
+    headerText: 'Task Information',
+    textAlign: 'Center',
+    columns: [
+      { field: 'TaskName', headerText: 'Name', width: 220 },
+      { field: 'Progress', headerText: 'Progress', width: 120 }
+    ]
+  },
+  {
+    headerText: 'Schedule',
+    columns: [
+      { field: 'StartDate', headerText: 'Start', width: 130 },
+      { field: 'Duration', headerText: 'Duration', width: 110 }
+    ]
+  }
+];
+</script>
+```
+
+Child columns retain sorting, filtering, resizing, reordering, editing, formatting, visibility, and freeze behavior. Configure these on the child, not the parent. Stacked headers work in desktop and touch layouts; the child header still follows the same resize/menu/reordering rules.
+
+## Aggregate Columns
+
+Inject `Aggregate` and define summary rows or columns with `aggregates`:
+
+```vue
+<ejs-gantt :aggregates="aggregates"></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { GanttComponent as EjsGantt, Aggregate } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [Aggregate]);
+
+const aggregates = [{
+  showChildSummary: true,
+  columns: [{
+    type: 'Sum',
+    field: 'Cost',
+    columnName: 'Cost',
+    format: 'C0',
+    footerTemplate: 'Phase Cost: ${Sum}'
+  }]
+}];
+</script>
+```
+
+Supported built-in aggregate `type` values: `Sum`, `Average`, `Min`, `Max`, `Count`, and `Custom`. `showChildSummary: false` hides parent summary rows and leaves footer-only output. Custom aggregates receive associated child records:
+
+```js
+{
+  showChildSummary: true,
+  columns: [{
+    type: 'Custom',
+    field: 'Progress',
+    columnName: 'Progress',
+    customAggregate: (childRecords) => {
+      if (!childRecords?.length) return 0;
+      const weighted = childRecords.reduce((sum, task) =>
+        sum + (task.Duration || 0) * (task.Progress || 0), 0);
+      const duration = childRecords.reduce((sum, task) => sum + (task.Duration || 0), 0);
+      return duration ? Math.round(weighted / duration) : 0;
+    },
+    footerTemplate: 'Weighted progress: ${Custom}'
+  }]
+}
+```
+
+Aggregate summaries interact with sorting, filtering, hierarchy, virtualization, and exports. Define stable/serializable fields and avoid mutating records inside `customAggregate`. Footer and parent-summary output can be exported through supported export modules when export is configured.

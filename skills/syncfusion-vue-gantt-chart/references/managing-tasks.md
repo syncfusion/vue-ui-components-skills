@@ -23,6 +23,7 @@
 - [Server-Side Persistence](#server-side-persistence)
 - [editSettings Reference](#editsettings-reference)
 - [Programmatic CRUD APIs](#programmatic-crud-apis)
+- [Task Copy and Paste](#task-copy-and-paste)
 
 ## Enable Editing
 
@@ -505,3 +506,33 @@ gantt.collapseByID(taskId);
 gantt.expandAll();
 gantt.collapseAll();
 ```
+
+## Task Copy and Paste
+
+Enable copy/paste by requiring row-based selection and adding permission to add pasted records:
+
+```vue
+<ejs-gantt
+  :allowTaskCopyPaste="true"
+  :allowSelection="true"
+  :selectionSettings="{ mode: 'Row', type: 'Multiple' }"
+  :editSettings="{ allowAdding: true }"
+></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { GanttComponent as EjsGantt, Edit, Selection } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [Edit, Selection]);
+</script>
+```
+
+| Requirement/behavior | Configuration |
+|---|---|
+| Feature property | `allowTaskCopyPaste: true` |
+| Selection mode | `selectionSettings.mode: 'Row'` or `'Both'`; `'Cell'` is unsupported |
+| Multiple copy | `selectionSettings.type: 'Multiple'`; otherwise copy acts on one task |
+| Pasting | Inject `Edit` and set `editSettings.allowAdding: true` |
+| Copy shortcut | Ctrl+C (Cmd+C on macOS) |
+| Paste shortcut | Ctrl+V (Cmd+V on macOS) |
+
+Pasting inserts copied tasks, including child tasks, below the selected row. There is no built-in touch gesture or toolbar item. Editing is not the only part: selection must remain active and row-based. Existing task IDs and fields are copied according to the Gantt data model, and pasted records are inserted as new records rather than moving originals.

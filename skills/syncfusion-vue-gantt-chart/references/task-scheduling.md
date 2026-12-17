@@ -4,6 +4,7 @@ Configure how the Gantt Chart calculates and displays task dates, durations.
 
 ## Table of Contents
 - [Scheduling Modes](#scheduling-modes)
+  - [Inactive Tasks](#inactive-tasks)
   - [Custom Mode (per-task scheduling)](#custom-mode-per-task-scheduling)
   - [Validate predecessors in Manual mode](#validate-predecessors-in-manual-mode)
 - [taskFields Mapping](#taskfields-mapping)
@@ -407,5 +408,36 @@ Set `includeWeekend: true` to count Saturday and Sunday in task duration calcula
 ```
 
 > To show/hide weekends in the timeline header, use `timelineSettings.showWeekend`.
+
+## Inactive Tasks
+
+Inactive tasks remain in the Gantt row/chart but are excluded from active schedule calculations. Inject `InactiveTask` and map a boolean data field:
+
+```vue
+<ejs-gantt
+  :dataSource="data"
+  :taskFields="{ id: 'TaskID', name: 'TaskName', startDate: 'StartDate',
+    duration: 'Duration', dependency: 'Predecessor', inActiveState: 'Inactive' }"
+></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { GanttComponent as EjsGantt, InactiveTask, Edit } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [InactiveTask, Edit]);
+</script>
+```
+
+`taskFields.inActiveState: 'Inactive'` means `true` makes the task inactive and `false` keeps it active. With the field mapped, Gantt provides an active/inactive control and the state can also be edited in the Advanced tab.
+
+| API | Behavior |
+|---|---|
+| `updateRecordByID({ TaskID: 2, Inactive: true })` | Updates one task's mapped state |
+| `updateInActiveTaskStateByID([{ id: 2, isInActive: true }, ...])` | Updates multiple tasks |
+
+**Hierarchy behavior:** marking a parent inactive marks descendants inactive; a parent becomes inactive when all descendants are inactive; reactivating one child reactivates the parent while sibling inactive states remain unchanged.
+
+**Scheduling behavior:** inactive tasks keep their own dates and duration, do not contribute to parent date/work roll-up or critical-path calculation, and do not drive active successors. An active predecessor can still drive an inactive successor. Dependency links remain in the data and are retained in editing; inactive-to-inactive chains are still validated in their own inactive chain.
+
+Drag/resize/cell/dialog edits of an inactive task change that task only; they do not move other tasks. Hide or highlight inactive rendering through the component styling as needed. `InactiveTask` must be injected even when a data field is mapped.
 
 

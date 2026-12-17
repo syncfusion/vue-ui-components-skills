@@ -11,7 +11,10 @@ This reference covers text formatting, block formats, color selection, and keybo
 - [Clear Formatting](#clear-formatting)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Programmatic Control](#programmatic-control)
-- [API References](#api-references)
+- [Font Configuration APIs](#font-configuration-apis)
+- [Color Command Builders](#color-command-builders)
+- [Color Configuration](#color-configuration)
+- [Other Builders and Types](#other-builders-and-types)
 
 ---
 
@@ -21,6 +24,33 @@ The Modern Rich Text Editor provides comprehensive formatting capabilities throu
 
 - **Inline formats** — Character-level marks (bold, italic, color, font)
 - **Block formats** — Structure-level marks (headings, quotes, code blocks)
+
+Both routes (a toolbar click and the fluent `editor.value.ej2Instances.commands().<builder>().<setter>().apply()` chain) go through the same `beforeCommandExecute` / `commandExecuted` pipeline and share the same cancellation and history behavior.
+
+Most formats need an extension. `Bold`, `Italic`, `Underline`, `Strikethrough` and `InlineCode` are in `basicExtension` (the default). `Subscript`, `Superscript`, `LowerCase`, `UpperCase`, `FontName`, `FontSize`, `FontColor`, `BackgroundColor` and `ClearFormat` need `standardExtension` (or the individual extension). A toolbar item whose extension is not loaded is dropped with a dev-mode console warning. A non-empty `extensions` array replaces the default, so keep `basicExtension` or `standardExtension` in it. Extensions are read once at creation; to change them, re-create the component with `v-if` or a new `:key`.
+
+```vue
+<template>
+  <ejs-richtexteditor-ui :extensions="extensions" :toolbarSettings="toolbarSettings" placeholder="Type something ..."></ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
+const toolbarSettings = {
+  items: [
+    'Bold', 'Italic', 'Underline', 'Strikethrough',
+    'Subscript', 'Superscript', 'LowerCase', 'UpperCase', '|',
+    'InlineCode', '|',
+    'FontName', 'FontSize', 'FontColor', 'BackgroundColor', '|',
+    'ClearFormat'
+  ]
+};
+</script>
+```
+
+Toggle commands (`bold`, `italic`, ..., `uppercase`, `lowercase`, `inlineCode`, `clearFormat`) carry no payload. They flip the mark for the selection or set the active typing mark for a collapsed caret.
 
 ---
 
@@ -201,20 +231,9 @@ Highlight important information with colored callout boxes (Info, Warning, Error
 **Toolbar item:** `Callout` (via `Formats` dropdown)
 
 ```typescript
-// Info callout
-editor.value.ej2Instances.commands().callout().options({ type: 'info' }).apply();
-
-// Warning callout
-editor.value.ej2Instances.commands().callout().options({ type: 'warning' }).apply();
-
-// Error callout
-editor.value.ej2Instances.commands().callout().options({ type: 'error' }).apply();
-
-// Success callout
-editor.value.ej2Instances.commands().callout().options({ type: 'success' }).apply();
-
-// Note callout
-editor.value.ej2Instances.commands().callout().options({ type: 'note' }).apply();
+// 'info' | 'warning' | 'error' | 'success' | 'note' (defaults to 'info' when .callout() is not chained)
+editor.value.ej2Instances.commands().callout().callout('info').apply();
+editor.value.ej2Instances.commands().callout().callout('warning').apply();
 ```
 
 ### Collapsible Heading
@@ -224,8 +243,8 @@ Create expandable/collapsible sections with collapsible headings.
 **Toolbar item:** `Collapsible Paragraph`, `Collapsible Heading 1`, etc. (via `Formats` dropdown)
 
 ```typescript
-editor.value.ej2Instances.commands().collapsible().options({ triggerType: 'paragraph' }).apply();
-editor.value.ej2Instances.commands().collapsible().options({ level: 1 }).apply();
+editor.value.ej2Instances.commands().collapsible().triggerType('paragraph').apply();
+editor.value.ej2Instances.commands().collapsible().triggerType('heading').level(1).apply();
 ```
 
 ### Indentation
@@ -254,7 +273,7 @@ Inserts a horizontal divider.
 **Toolbar item:** `HorizontalLine`
 
 ```typescript
-editor.value.ej2Instances.commands().horizontalLine().apply();
+editor.value.ej2Instances.commands().horizontalRule().apply();
 ```
 
 ---
@@ -340,6 +359,8 @@ editor.value.ej2Instances.commands().fontName().family('Georgia, serif').apply()
 editor.value.ej2Instances.commands().fontName().family('').apply();
 ```
 
+> **Note:** The toolbar item label is `FontName`, but the command name and mark type are both `fontFamily`. The fluent builder is exposed as `.fontName()` to match the toolbar label.
+
 ### Font Size
 
 Apply different font sizes to selected text.
@@ -397,6 +418,8 @@ editor.value.ej2Instances.commands().fontSize().size('18px').apply();
 editor.value.ej2Instances.commands().fontSize().size('').apply();
 ```
 
+`size` accepts any CSS size string (`'12px'`, `'1.5em'`, `'small'`, `'120%'`). The default dropdown item sends `{ size: 'Default' }`, which removes the font size.
+
 ### Font Color
 
 Apply foreground color to selected text.
@@ -425,6 +448,33 @@ editor.value.ej2Instances.commands().fontColor().color('#DC2626').apply();
 
 // Remove color (use empty string)
 editor.value.ej2Instances.commands().fontColor().color('').apply();
+```
+
+The empty string is the documented way to remove a color mark. Any other "no color" string is treated as a literal color.
+
+#### Custom Font and Background Colors
+
+`fontColor` and `backgroundColor` are top-level props (not part of `toolbarSettings`). They offer two modes: `Palette` (a predefined set of colors) and `Picker` (a color scheme for custom colors). `modeSwitcher` lets the user switch between them, `columns` sets the palette columns, and `default` is the color applied when none is selected.
+
+```vue
+<template>
+  <ejs-richtexteditor-ui
+    :extensions="extensions"
+    :toolbarSettings="toolbarSettings"
+    :fontColor="fontColor"
+    :backgroundColor="backgroundColor"
+    placeholder="Type something ...">
+  </ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
+const toolbarSettings = { items: ['FontColor', 'BackgroundColor'] };
+const fontColor = { default: '#DC2626', mode: 'Palette', columns: 5, modeSwitcher: true };
+const backgroundColor = { default: '#FFF7C7', mode: 'Picker', columns: 5, modeSwitcher: false };
+</script>
 ```
 
 ### Background Color (Highlight)
@@ -498,6 +548,35 @@ Quick reference for formatting keyboard shortcuts:
 | Clear Format | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> | <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Uppercase | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> |
 | Lowercase | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> | <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> |
+
+### Configuring Shortcuts (`keyBindings`)
+
+Override or add shortcuts with the top-level `keyBindings` prop (not part of `toolbarSettings`).
+
+- Separate modifiers and keys with `+` (for example `'ctrl+alt+k'`).
+- Supported modifier tokens: `ctrl`, `shift`, `alt`, `meta`.
+- Key values are lowercase (for example `'ctrl+b'`).
+- Toolbar tooltips and accessibility attributes update to match custom bindings.
+- Actions you do not list keep their defaults; an empty string removes a shortcut.
+
+```vue
+<template>
+  <ejs-richtexteditor-ui :extensions="extensions" :keyBindings="keyBindings"></ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
+const keyBindings = {
+  'strikethrough': 'ctrl+alt+s',
+  'clear-format': '',
+  'code-block': 'ctrl+shift+c'
+};
+</script>
+```
+
+The inline-format action names are `bold`, `italic`, `underline`, `strikethrough`, `subscript`, `superscript`, `inlinecode`, `uppercase`, `lowercase` and `clear-format`. Font family, font size, colors and line height have no default shortcut. See [toolbar.md](toolbar.md) for the full list of action names.
 
 ### Quick Reference Card
 
@@ -607,96 +686,60 @@ const applyClearFormat = () => {
 
 ### FontSize
 
-The `FontSize` enum defines available font size options.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontsize`
-
-**Enum Values:**
-
-```typescript
-enum FontSize {
-  Small = '8pt',
-  Normal = '10pt',
-  Medium = '14pt',
-  Large = '18pt',
-  XLarge = '24pt',
-  XXLarge = '32pt',
-  Huge = '48pt'
-}
-```
-
----
-
-### FontSizeModel
-
-The configuration model for font size settings.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontsizemodel`
+Font size settings for the editor. Configures the font size dropdown within the toolbar.
 
 **Properties:**
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `items` | `FontSizeItem[]` | Predefined sizes | Array of font size items |
-| `width` | `string` | '70px' | Width of font size dropdown |
+| `items` | `FontSizeItem[]` | `DEFAULT_FONT_SIZE_ITEMS` | Items shown in the dropdown. Each item has `id`, `text`, `command` and `value` |
+| `width` | `string` | `'60px'` | Width of the dropdown content area |
+
+---
+
+### FontSizeModel
+
+Interface for the `FontSize` class. Same properties (`items`, `width`), all optional.
 
 ---
 
 ### FontSizeItem
 
-Individual font size item definition.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontsizeitem`
-
-**Properties:**
+Typed interface for one font size dropdown item.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `text` | `string` | Display text (e.g., "8pt", "Small") |
-| `value` | `string` | CSS size value (e.g., "8pt", "10px") |
+| `command` | `string` | Editor command to execute (must be `'fontSize'`) |
+| `id` | `string` | Unique identifier of the menu item |
+| `text` | `string` | Display text (for example `'14'`) |
+| `value` | `string` | Size payload with CSS unit (for example `{ size: '14px' }`) |
 
 ---
 
 ### FontSizeCommandBuilder
 
-Builder for programmatically applying font size changes.
+Builder for the font size command.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontsizecommandbuilder`
-
-**Usage Example:**
+- `size(sizeValue: string): this` — Sets the font size (any CSS size string). An empty string removes the size.
+- `apply(): void` — Executes the command.
 
 ```vue
 <template>
   <div>
-    <button @click="applyFontSize">Apply 18pt</button>
-    <ejs-richtexteditor-ui ref="editor"></ejs-richtexteditor-ui>
+    <button @click="applyFontSize">Apply 18px</button>
+    <ejs-richtexteditor-ui ref="editor" :extensions="extensions"></ejs-richtexteditor-ui>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
 const editor = ref(null);
+const extensions = [standardExtension];
 
 const applyFontSize = () => {
-  editor.value.executeCommand({
-    command: 'FontSize',
-    value: '18pt'
-  });
-};
-
-// Configure font size settings
-const fontSizeModel = {
-  items: [
-    { text: 'Small', value: '8pt' },
-    { text: 'Normal', value: '10pt' },
-    { text: 'Medium', value: '14pt' },
-    { text: 'Large', value: '18pt' },
-    { text: 'X-Large', value: '24pt' },
-    { text: 'XX-Large', value: '32pt' }
-  ],
-  width: '80px'
+  editor.value.ej2Instances.commands().fontSize().size('18px').apply();
 };
 </script>
 ```
@@ -705,149 +748,81 @@ const fontSizeModel = {
 
 ### FontFamily
 
-The `FontFamily` enum defines available font family options.
+Font family settings for the editor. Configures the font family dropdown within the toolbar.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontfamily`
-
-**Enum Values:**
-
-```typescript
-enum FontFamily {
-  Arial = 'Arial',
-  Georgia = 'Georgia',
-  TimesNewRoman = 'Times New Roman',
-  Courier = 'Courier New',
-  Verdana = 'Verdana',
-  ComicSansMS = 'Comic Sans MS',
-  Trebuchet = 'Trebuchet MS'
-}
-```
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `items` | `FontFamilyItem[]` | `DEFAULT_FONT_FAMILY_ITEMS` | Items shown in the dropdown |
+| `width` | `string` | `'72px'` | Width of the dropdown content area |
 
 ---
 
 ### FontFamilyModel
 
-The configuration model for font family settings.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontfamilymodel`
-
-**Properties:**
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `items` | `FontFamilyItem[]` | Predefined fonts | Array of font family items |
-| `width` | `string` | '95px' | Width of font family dropdown |
+Interface for the `FontFamily` class. Same properties (`items`, `width`), all optional.
 
 ---
 
 ### FontFamilyItem
 
-Individual font family item definition.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontfamilyitem`
-
-**Properties:**
+Typed interface for one font family dropdown item.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `text` | `string` | Display name (e.g., "Arial", "Georgia") |
-| `value` | `string` | Font family CSS value |
+| `command` | `string` | Editor command to execute (must be `'fontName'`) |
+| `id` | `string` | Unique identifier of the menu item |
+| `text` | `string` | Display text (for example `'Arial'`) |
+| `value` | `string` | Font family payload (for example `{ family: 'Arial' }`) |
 
 ---
 
 ### FontFamilyCommandBuilder
 
-Builder for programmatically applying font family changes.
+Builder for the font family command.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontfamilycommandbuilder`
+- `family(fontName: string): this` — Sets the font family name. An empty string removes it.
+- `apply(): void` — Executes the command.
 
-**Usage Example:**
-
-```vue
-<template>
-  <div>
-    <button @click="applyGeorgia">Change to Georgia</button>
-    <ejs-richtexteditor-ui ref="editor"></ejs-richtexteditor-ui>
-  </div>
-</template>
-
-<script setup>
-import { ref } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
-
-const editor = ref(null);
-
-const applyGeorgia = () => {
-  editor.value.executeCommand({
-    command: 'FontFamily',
-    value: 'Georgia'
-  });
-};
-
-// Configure font family settings
-const fontFamilyModel = {
-  items: [
-    { text: 'Arial', value: 'Arial, sans-serif' },
-    { text: 'Georgia', value: 'Georgia, serif' },
-    { text: 'Times New Roman', value: 'Times New Roman, serif' },
-    { text: 'Courier New', value: 'Courier New, monospace' },
-    { text: 'Verdana', value: 'Verdana, sans-serif' }
-  ],
-  width: '100px'
-};
-</script>
+```js
+editor.value.ej2Instances.commands().fontName().family('Georgia, serif').apply();
 ```
 
 ---
 
 ### FontColor
 
-The `FontColor` enum defines text color options.
+Configuration for the font color picker (`FontColor` toolbar item).
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontcolor`
-
-**Configuration:**
-
-Font color is typically configured through `FontColorModel`.
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `columns` | `number` | `5` | Number of columns in the color palette |
+| `default` | `string` | `'#DC2626'` | Default font color |
+| `mode` | `ColorModeType` | `'Palette'` | Color mode |
+| `modeSwitcher` | `boolean` | `false` | Shows or hides the mode switcher button |
+| `preset` | `{ [key: string]: string[] }` | A `Custom` group of 25 colors | Color codes keyed by group label |
+| `showRecentColors` | `boolean` | `true` | Shows the recent colors section |
 
 ---
 
 ### FontColorModel
 
-The configuration model for font color settings.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/fontcolormodel`
-
-**Properties:**
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `mode` | `string` | 'Palette' | Color selection mode (Palette, Gradient) |
-| `colors` | `string[]` | Predefined colors | Array of hex color values |
-| `columns` | `number` | 5 | Number of color columns in palette |
-
-**Usage Example:**
+Interface for the `FontColor` class. Same properties, all optional.
 
 ```vue
 <template>
-  <ejs-richtexteditor-ui
-    :toolbarSettings="toolbarSettings">
-  </ejs-richtexteditor-ui>
+  <ejs-richtexteditor-ui :extensions="extensions" :toolbarSettings="toolbarSettings" :fontColor="fontColor"></ejs-richtexteditor-ui>
 </template>
 
 <script setup>
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-const toolbarSettings = {
-  items: ['FontColor', 'BackgroundColor'],
-  fontColorModel: {
-    mode: 'Palette',
-    colors: [
-      '#000000', '#FFFFFF', '#FF0000', '#00FF00',
-      '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'
-    ],
-    columns: 4
-  }
+const extensions = [standardExtension];
+const toolbarSettings = { items: ['FontColor', 'BackgroundColor'] };
+// fontColor is a top-level prop, not part of toolbarSettings
+const fontColor = {
+  mode: 'Palette',
+  columns: 4,
+  preset: { Custom: ['#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'] }
 };
 </script>
 ```
@@ -858,41 +833,26 @@ const toolbarSettings = {
 
 ### ColorCommandBuilder
 
-Programmatically apply color formatting to selected text.
+Builder for the font color and background color commands. Returned by `commands().fontColor()` and `commands().backgroundColor()`.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/colorcommandbuilder`
-
-**Type:** `Object`
-
-**Methods:**
-
-```typescript
-interface ColorCommandBuilder {
-  execute(color: string, type: 'font' | 'background'): void;
-  undo(): void;
-  redo(): void;
-}
-```
-
-**Usage Example:**
+- `color(value: string): this` — Sets the color (any CSS color string). An empty string removes the mark.
+- `apply(): void` — Executes the command.
 
 ```vue
 <template>
   <button @click="applyColor">Apply Red Color</button>
-  <ejs-richtexteditor-ui ref="editor"></ejs-richtexteditor-ui>
+  <ejs-richtexteditor-ui ref="editor" :extensions="extensions"></ejs-richtexteditor-ui>
 </template>
 
 <script setup>
 import { ref } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
 const editor = ref(null);
+const extensions = [standardExtension];
 
 const applyColor = () => {
-  editor.value?.executeCommand({
-    command: 'FontColor',
-    value: '#FF0000'
-  });
+  editor.value.ej2Instances.commands().fontColor().color('#FF0000').apply();
 };
 </script>
 ```
@@ -903,129 +863,69 @@ const applyColor = () => {
 
 ### ColorPickerType
 
-Defines the color picker interface type.
+Identifies which color picker triggered an event or is referenced in a payload.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/colorpickertype`
-
-**Type:** `enum`
-
-**Enum Values:**
-
-```typescript
-enum ColorPickerType {
-  Palette = 'Palette',
-  Gradient = 'Gradient'
-}
-```
-
-**Usage Example:**
-
-```vue
-<template>
-  <ejs-richtexteditor-ui
-    :toolbarSettings="toolbarSettings">
-  </ejs-richtexteditor-ui>
-</template>
-
-<script setup>
-const toolbarSettings = {
-  items: ['FontColor', 'BackgroundColor'],
-  colorPickerType: 'Palette'
-};
-</script>
-```
+- `FontColor`
+- `BackgroundColor`
 
 ---
 
 ### ColorModeType
 
-Defines the color mode for color selection.
+Color picker display modes.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/colormodetype`
-
-**Type:** `enum`
-
-**Enum Values:**
-
-```typescript
-enum ColorModeType {
-  Preset = 'Preset',
-  Picker = 'Picker'
-}
-```
+- `Palette` — Renders a fixed swatch grid.
+- `Picker` — Renders an inline color picker only (no palette).
 
 ---
 
 ### BackgroundColor
 
-Configuration for background color settings.
-
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/backgroundcolor`
-
-**Type:** `Object`
-
-**Properties:**
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `mode` | `ColorModeType` | `'Preset'` | Color selection mode |
-| `colorPalette` | `string[]` | System colors | Available colors |
-| `customColors` | `string[]` | `[]` | User custom colors |
-| `showColorPicker` | `boolean` | `true` | Show color picker button |
+Configuration for the background (highlight) color picker (`BackgroundColor` toolbar item). It has the same properties as `FontColor` (`columns`, `default`, `mode`, `modeSwitcher`, `preset`, `showRecentColors`). The default color is `'#FFF7C7'`.
 
 ---
 
 ### BackgroundColorModel
 
-Model interface for background color configuration.
+Interface for the `BackgroundColor` class. Same properties, all optional.
 
-**Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/backgroundcolormodel`
-
-**Type:** `Object`
-
-**Usage Example:**
-
-```vue
-<script setup>
-const toolbarSettings = {
-  items: ['BackgroundColor'],
-  backgroundColorSettings: {
-    colorPalette: [
-      '#FFFFFF', '#000000', '#FF0000', '#00FF00', '#0000FF'
-    ]
-  }
-};
-</script>
+```js
+// backgroundColor is a top-level prop
+const backgroundColor = { default: '#FFF7C7', mode: 'Picker', columns: 5, modeSwitcher: false };
 ```
 
 ---
 
-## Summary of Extracted APIs
+## Other Builders and Types
 
-All formatting-related APIs have been extracted and organized into logical sections:
+### AlignmentCommandBuilder
 
-### From part-3.md (Font Configuration):
-- ✅ FontSize
-- ✅ FontSizeModel
-- ✅ FontSizeItem
-- ✅ FontSizeCommandBuilder
-- ✅ FontFamily
-- ✅ FontFamilyModel
-- ✅ FontFamilyItem
-- ✅ FontFamilyCommandBuilder
-- ✅ FontColor
-- ✅ FontColorModel
+- `align(value: TextAlignment): this` — Sets the text alignment.
+- `apply(): void` — Executes the command.
 
-### From part-4.md (Color Configuration):
-- ✅ ColorCommandBuilder
-- ✅ ColorPickerType
-- ✅ ColorModeType
-- ✅ BackgroundColor
-- ✅ BackgroundColorModel
+`TextAlignment` members: `left`, `center`, `right`, `justify`.
 
-All sections include:
-- Complete API location URLs
-- Property/method tables
-- Type definitions and enums
-- Comprehensive usage examples
-- Configuration options
+### ToggleCommandBuilder
+
+Base builder for toggle commands (bold, italic, ...). `apply(): void` executes the toggle.
+
+### Format and FormatModel
+
+Configuration for the `Formats` toolbar item.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `items` | `ToolbarSubItem[]` | `DEFAULT_FORMAT_ITEMS` | Items shown in the Format dropdown |
+| `width` | `string` | `'75px'` | Width of the Format dropdown |
+
+### CommandExecutor
+
+The object returned by `commands()`. Inline-format builders:
+
+| Method | Returns |
+|--------|---------|
+| `bold()`, `italic()`, `underline()`, `strikethrough()`, `subscript()`, `superscript()`, `inlineCode()`, `uppercase()`, `lowercase()`, `clearFormat()` | `ToggleCommandBuilder` |
+| `fontColor()`, `backgroundColor()` | `ColorCommandBuilder` |
+| `fontName()` | `FontFamilyCommandBuilder` |
+| `fontSize()` | `FontSizeCommandBuilder` |
+| `setTextAlign()` | `AlignmentCommandBuilder` |

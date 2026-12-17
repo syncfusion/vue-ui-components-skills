@@ -15,6 +15,7 @@
 - [Responsive Container](#responsive-container)
 - [Virtual Scrolling](#virtual-scrolling)
 - [Frozen Rows (Sticky)](#frozen-rows-sticky)
+- [DOM Virtualization](#dom-virtualization)
 
 ## Row Height
 
@@ -374,3 +375,31 @@ provide('gantt', [VirtualScroll]);
 ## Frozen Rows (Sticky)
 
 There is no built-in "freeze rows" like frozen columns, but you can keep the header sticky by using the standard CSS overflow behavior — the Gantt header is always sticky by default.
+
+## DOM Virtualization
+
+DOM virtualization recycles visible row elements and keeps a configurable buffer around the viewport. Unlike row virtualization, it is specifically focused on reducing the number of row DOM nodes.
+
+```vue
+<ejs-gantt
+  :enableDomVirtualization="true"
+  :domVirtualizationSettings="{ rowBuffer: 20 }"
+  :enableVirtualization="true"
+  height="450px"
+></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { GanttComponent as EjsGantt, DomVirtualization, VirtualScroll } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [DomVirtualization, VirtualScroll]);
+</script>
+```
+
+| API | Type | Default | Behavior |
+|---|---|---|---|
+| `enableDomVirtualization` | boolean | `false` | Enables viewport-based row DOM rendering |
+| `domVirtualizationSettings.rowBuffer` | number | `20` | Extra rows above/below the viewport |
+
+The grid and chart share one virtual scrollbar. The feature is intended for large task datasets and is combined with fixed-height scrolling. Large `rowBuffer` values improve fast-scroll continuity but increase DOM cost. Keep row height predictable; templates, custom row styling, and third-party DOM mutations should not assume every task row remains in the DOM. Selection/editing, expanded hierarchy, progress line, S-Curve, rollups, and connector lines are recalculated for rendered viewport records; use `scrollToTask()` or `scrollToDate()` to bring offscreen records into view.
+
+For long timeline ranges, combine DOM virtualization with `enableTimelineVirtualization: true`. `enableVirtualization` controls the row data-window mechanism; `enableDomVirtualization` controls DOM row recycling.

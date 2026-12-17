@@ -1,6 +1,6 @@
 ---
 name: syncfusion-vue-ai-assistview
-description: Implement the Syncfusion Vue AI AssistView component. Use this skill whenever the user needs to create conversational AI interfaces, chatbots, prompt-response systems, or integrate AI services like OpenAI, Gemini, or Claude into Vue applications. Includes setup, prompt management, suggestions, customization, event handling, templates, markdown responses, AI service integration, chain of thoughts visualization, generative UI with dynamic tools, text-to-speech audio conversion, telemetry tracking for AI metrics (duration, tokens, tool calls), and mentions in the prompt editor.
+description: Implement the Syncfusion Vue AI AssistView component. Use this skill whenever the user needs to create conversational AI interfaces, chatbots, prompt-response systems, or integrate AI services like OpenAI, Gemini, or Claude into Vue applications. Includes setup, prompt management, suggestions, customization, event handling, templates, markdown responses, AI service integration, chain of thoughts visualization, generative UI with dynamic tools, text-to-speech audio conversion, response metrics (duration, token usage), skills and connectors (MCP), human-in-the-loop tool approval and permission modes, agent/plan/ask modes, checkpoints, budgets and usage, conversation history and split view, sources and citations, quote reply, prompt history recall, answer feedback, smart auto-scroll, math equations, Mermaid diagrams, and standalone AI primitives.
 metadata:
   author: "Syncfusion Inc"
   version: "34.1.29"
@@ -20,8 +20,14 @@ The AI AssistView component provides:
 - **Markdown rendering** for formatted AI responses
 - **Event system** for handling prompts and responses
 - **Template support** for custom banner and layout designs
-- **Telemetry tracking** for AI interaction metrics (duration, tokens, tool calls, model info)
-- **Mentions in the prompt editor** for referencing configured items (agents, commands, etc.)
+- **Response metrics** under each response (duration, token usage) via `showResponseMetrics`
+- **Skills and connectors** with `@` and `/` in the prompt input, plus MCP servers
+- **Human-in-the-loop approvals**, permission modes (Auto, Manual, Bypass), agent modes (Agent, Plan, Ask) and plans
+- **Checkpoints, budgets and usage**, model picker and context window indicator
+- **Conversation history**, storage (`conversationStorage`) and split view for multiple chats
+- **Sources and citations**, quote reply, prompt history recall, answer feedback and smart auto-scroll
+- **Math equations (KaTeX)** and **Mermaid diagrams** in responses
+- **AI primitives** for standalone prompt input, tool call, approval card, agent activity and trace, selectors, conversation manager, citation viewer and generative UI renderer
 - **Theme integration** with Syncfusion's material, bootstrap, and tailwind themes
 
 ## Navigation Guide
@@ -55,14 +61,14 @@ Choose the reference that matches your task:
 ### Customizing Appearance
 📄 **Read:** [references/customizing-appearance.md](references/customizing-appearance.md)
 - Customizing user avatar icon with `promptIconCss`
-- Changing AI response avatar with `responseIconCss`
+- Changing AI response avatar with `assistantIcon`
 - Showing/hiding clear button with `showClearButton`
 - Styling the component with themes (material3, bootstrap, tailwind)
 - Applying custom CSS classes
 
 ### Handling Events
 📄 **Read:** [references/events.md](references/events.md)
-- All 9 component events (created, promptRequest, promptChanged, beforeAttachmentUpload, attachmentUploadSuccess, attachmentUploadFailure, attachmentRemoving, attachmentRemoved, attachmentClick, mentionSelect)
+- Core component events (created, promptRequest, promptChanged, beforeAttachmentUpload, attachmentUploadSuccess, attachmentUploadFailure, attachmentRemoving, attachmentRemoved, attachmentClick, mentionSelect, customConnectorAdd)
 - Processing prompts asynchronously with `addPromptResponse`
 - Implementing custom event handlers
 - Managing event arguments and properties
@@ -93,13 +99,9 @@ Choose the reference that matches your task:
 
 ### Chain of Thoughts & Reasoning Blocks
 📄 **Read:** [references/chain-of-thoughts.md](references/chain-of-thoughts.md)
-- Enabling thinking blocks with `AssistThinking` module
-- Visualizing AI reasoning process with thinking blocks
-- Configuring stages with status indicators (completed, inprogress, failed)
-- Adding inline context items with editable badges
-- Customizing thinking blocks with templates
-- Configuring timeline stage item templates
-- Streaming reasoning blocks in real-time
+- Showing the reasoning summary with `showReasoning`
+- Passing `reasoning` and `reasoningDurationMs` via `addPromptResponse` details
+- Showing tool calls with `showToolCalls` and tuning `reasoningEffort`
 
 ### Generative UI & Dynamic Components
 📄 **Read:** [references/generative-ui.md](references/generative-ui.md)
@@ -202,21 +204,84 @@ Choose the reference that matches your task:
 - Stream error handling
 - User-controlled streaming speed
 
-### Telemetry & AI Metrics
+### Response Metrics & Telemetry
 📄 **Read:** [references/telemetry.md](references/telemetry.md)
-- Enabling telemetry with `telemetrySettings.enable`
-- Configuring captured metrics with `telemetrySettings.metrics`
-- Intercepting reports with `telemetrySettings.beforeReport`
-- Passing model/token data via `addPromptResponse(response, isFinal, telemetryData)`
-- Surfacing custom key/value pairs through `customAttributes`
-- Telemetry button behavior, duration formatting, and regenerate flow
+- Showing or hiding duration and token usage with `showResponseMetrics` (boolean, default `true`)
+- Passing `usage` and `timing` via `addPromptResponse(response, isFinal, details)`
+- Usage and timing field reference
 
-### Mentions in the Prompt Editor
-📄 **Read:** [references/mentions.md](references/mentions.md)
-- Configuring the `mentions` property (trigger char, data source, fields, query, filter, templates, popup size)
-- Hooking the `mentionSelect` event for custom actions
-- Using `displayTemplate` / `itemTemplate` / `noRecordsTemplate` to customize rendering
-- Switching `showMentionChar` for `@`-style vs `/`-style command mentions
+### Skills & Connectors
+📄 **Read:** [references/skills-and-connectors.md](references/skills-and-connectors.md)
+- `connectors`, `skills`, `mcpServers`, `allowCustomConnectors`, `composerTools`
+- `@` for connectors and `/` for skills in the prompt input
+- `mentionSelect` and `customConnectorAdd` events, `mentions` in `promptRequest`
+
+### Human-in-the-Loop Approval & Permission Modes
+📄 **Read:** [references/permission-modes.md](references/permission-modes.md)
+- `enablePermissionMode` (Auto, Manual, Bypass), `allowToolArgumentEditing`, `askUser`
+- `toolApproval` and `questionAnswered` events
+
+### Agent Modes, Plans & Model Settings
+📄 **Read:** [references/agent-and-model-settings.md](references/agent-and-model-settings.md)
+- `agentModeSettings` (Agent, Plan, Ask, custom agents), `planning`, `showPlanProgress`
+- `models`, `selectedModel`, `contextWindowSettings`, model capability options
+- `modelChange`, `agentModeChange`, `planChanged` events
+
+### Tool & Multi-Agent Activity Display
+📄 **Read:** [references/tool-and-agent-activity.md](references/tool-and-agent-activity.md)
+- `showToolCalls`, `showReasoning`, `toolResultTemplates`, `agents`, `clientActions`
+- `agentActivity` event
+
+### Plans, Checkpoints & Tool-Call Controls
+📄 **Read:** [references/checkpoints.md](references/checkpoints.md)
+- `showCheckpoints`, `restoreCheckpoint`, `checkpointRestore` and `diffDecision` events
+
+### Budgets & Usage
+📄 **Read:** [references/budgets-and-usage.md](references/budgets-and-usage.md)
+- `budgetSettings`, `budgetExceeded` event, `getConversationUsage()`
+
+### Conversation History & Split View
+📄 **Read:** [references/conversation-history.md](references/conversation-history.md)
+- `showConversationHistory`, `conversationHistory`, `activeConversationId`, `conversationStorage`, `persistenceAdapter`
+- Conversation methods and events, branching, split view (multiple chats)
+
+### Sources & Citations
+📄 **Read:** [references/sources-and-citations.md](references/sources-and-citations.md)
+- `showCitations`, `sources`, `confirmExternalLinks`, `trustedLinkDomains`
+
+### Quote Reply
+📄 **Read:** [references/quote-reply.md](references/quote-reply.md)
+- Quoting selected answer text, `setQuotedText()`, `quote` in `promptRequest`
+
+### Prompt History, Feedback & Auto-Scroll
+📄 **Read:** [references/prompt-history-and-feedback.md](references/prompt-history-and-feedback.md)
+- Prompt history recall, `allowMessageQueue`, `steering`, `enableFeedback`, `responseFeedback`
+- Smart auto-scroll and `enableScrollToBottom`
+
+### Math Equations
+📄 **Read:** [references/math-equations.md](references/math-equations.md)
+- LaTeX rendering with KaTeX and the `libraryLoaders` option
+
+### Mermaid Diagrams
+📄 **Read:** [references/mermaid-diagrams.md](references/mermaid-diagrams.md)
+- Mermaid code-block format, diagram cards, `libraryLoaders.mermaid`
+
+### MCP Integration
+📄 **Read:** [references/ai-integration.md](references/ai-integration.md) (MCP Integration section)
+- `mcpServers`, `allowCustomConnectors`, and a custom MCP backend sample
+
+### AI Primitives
+Standalone building blocks (use `@syncfusion/ej2-vue-interactive-chat` primitives CSS):
+- 📄 [references/primitives/prompt-input.md](references/primitives/prompt-input.md) - prompt box with attachments, context and dictation
+- 📄 [references/primitives/tool-call.md](references/primitives/tool-call.md) - a single tool call with status and approval
+- 📄 [references/primitives/approval-card.md](references/primitives/approval-card.md) - approve, reject or always allow an action
+- 📄 [references/primitives/agent-activity.md](references/primitives/agent-activity.md) - live status of an agent run
+- 📄 [references/primitives/agent-trace.md](references/primitives/agent-trace.md) - span tree of a run
+- 📄 [references/primitives/agent-selector.md](references/primitives/agent-selector.md) - choose or delegate to an agent
+- 📄 [references/primitives/model-selector.md](references/primitives/model-selector.md) - choose a model and thinking level
+- 📄 [references/primitives/conversation-manager.md](references/primitives/conversation-manager.md) - conversation sidebar
+- 📄 [references/primitives/citation-viewer.md](references/primitives/citation-viewer.md) - citation pills and source preview
+- 📄 [references/primitives/generative-ui-renderer.md](references/primitives/generative-ui-renderer.md) - render untrusted element-tree and A2UI payloads
 
 ### Header, Locale & Sizing
 📄 **Read:** [references/header-locale-sizing.md](references/header-locale-sizing.md)

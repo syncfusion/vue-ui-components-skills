@@ -34,6 +34,9 @@ Use this skill when the user needs to:
 - **Configure timezone and globalization** — locale, RTL, timezone offset
 - **Context menu** — right-click quick actions for rows and column headers
 - **Critical path** — highlight tasks that determine the project end date
+- **Advanced schedule visualization** — task non-working highlights, recurrence and inherited task calendars, rollups, S-Curve, progress line, segmented task tooltips, and multiple baselines
+- **Advanced task and column features** — inactive tasks, copy/paste, stacked headers, aggregate columns, and ICS export
+- **High-volume rendering** — DOM and timeline virtualization, including cross-page dependency rendering in PDF export
 
 ## Component Overview
 
@@ -52,6 +55,12 @@ Use this skill when the user needs to:
 | Undo / Redo | `UndoRedo` | `enableUndoRedo`, `undoRedoStepsCount`, `undoRedoActions` |
 | Column Menu | `ColumnMenu` | `showColumnMenu` |
 | Context Menu | `ContextMenu` | `contextMenuItems` |
+| Inactive Tasks | `InactiveTask` | `taskFields.inActiveState` |
+| DOM Virtualization | `DomVirtualization` | `enableDomVirtualization`, `domVirtualizationSettings` |
+| S-Curve | `SCurve` | `sCurveSettings` |
+| Progress Line | `ProgressLine` | `progressLine` |
+| ICS Export | `IcsExport` | `allowIcsExport`, `icsExport()` |
+| Aggregate Columns | `Aggregate` | `aggregates` |
 
 **Package:** `@syncfusion/ej2-vue-gantt`  
 **Component tag:** `<ejs-gantt>`  
@@ -98,6 +107,7 @@ Use this skill when the user needs to:
 - Unscheduled task types: start-only, end-only, duration-only, milestone (`duration: 0`)
 - `allowUnscheduledTasks: false` auto-fills missing dates with duration=1 + project start
 - Working time range (`dayWorkingTime` with `from`/`to` — inject `DayMarkers`)
+- Inactive tasks (`InactiveTask`, `taskFields.inActiveState`) excluded from scheduling rollups, predecessors, and critical-path calculation while remaining in the row/chart
 - Per-day working hours (`weekWorkingTime` — overrides `dayWorkingTime` for listed days; unlisted days fall back to `dayWorkingTime`)
 - Non-working days: `workWeek` array + `highlightWeekends`
 - `includeWeekend: true` to count weekends in duration calculations
@@ -111,6 +121,9 @@ Use this skill when the user needs to:
 - Interaction with global working time settings (`dayWorkingTime`, `weekWorkingTime`)
 - Impact on duration calculation, scheduling, and dependencies
 - Assignment of task calendars to tasks for team-specific or region-specific scheduling
+- Task-calendar inheritance through `parentId`; child values override parents, and unresolved values fall back to project/global calendar settings
+- Recurring holidays/exceptions with daily, weekly, monthly, and yearly rules
+- Project/task non-working time highlighting through `highlightProjectNonWorkingTime` and `highlightTaskNonWorkingTime`
 
 ### Baseline
 📄 **Read:** [references/baseline.md](references/baseline.md)
@@ -122,6 +135,8 @@ Use this skill when the user needs to:
 - Template API access to internal metrics (`baselineTop`, `baselineHeight`, `taskBarHeight`, `getTaskLeft()`)
 - Render multiple baselines (compare original/revised/draft schedules)
 - Best for: schedule variance tracking, milestone planning, phase comparisons
+- Primary baseline plus up to five additional baselines (`baselineStartDate1...5`, `baselineEndDate1...5`, `baselineDuration1...5`)
+- `setBaseline(index)`, `showBaseline('baselineN', visible)`, and `clearBaseline('baselineN')`
 
 ### Task Constraints
 📄 **Read:** [references/task-constraints.md](references/task-constraints.md)
@@ -155,6 +170,7 @@ Use this skill when the user needs to:
 - `args.validateMode.preserveLinkWithEditing` — update offset and keep both (default `true`)
 - Validation dialog: shown when all modes disabled; 2 or 3 options depending on direction
 - Show/hide lines: `.e-gantt-dependency-view-container` `visibility` CSS toggle
+- Cross-page PDF dependency rendering: `PdfExport`/`pdfExport({ showPredecessorLines: true })`; disable with `false`
 
 ### Managing Tasks (Editing)
 📄 **Read:** [references/managing-tasks.md](references/managing-tasks.md)
@@ -182,6 +198,8 @@ Use this skill when the user needs to:
 - Dependency/Resource grid validation via `actionBegin` (`beforeOpenEditDialog`)
 - Server-side CRUD with `UrlAdaptor` + `batchUrl` (`added`/`changed`/`deleted` collections)
 - `updateRecordByID()`, `addRecord()`, `deleteRecord()`, `indent()`, `outdent()`
+- Copy/paste: `allowTaskCopyPaste: true`, row selection (`Row`/`Both`), `Multiple` selection, and `editSettings.allowAdding: true`; Ctrl/Cmd+C and Ctrl/Cmd+V
+- Inactive task fields and hierarchy/dependency behavior: map `taskFields.inActiveState`, inject `InactiveTask`, and update with `updateInActiveTaskStateByID()`
 
 ### Taskbar Draw
 📄 **Read:** [references/taskbar-draw.md](references/taskbar-draw.md)
@@ -214,6 +232,8 @@ Use this skill when the user needs to:
 - Serial number column — auto-incremented display column with behavior during sorting, filtering, virtualization, and paging
 - Responsive columns
 - Checkbox selection column
+- Stacked headers: nested `columns: [{ headerText, columns: [...] }]`, including multiple header levels
+- Aggregate columns: inject `Aggregate`; configure `aggregates[].columns[]` with `field`, `type`, `columnName`, `format`, and `footerTemplate`; built-in `Sum/Average/Min/Max/Count/Custom`
 
 ### Timeline
 📄 **Read:** [references/timeline.md](references/timeline.md)
@@ -287,6 +307,10 @@ Use this skill when the user needs to:
 - Timeline tooltip
 - Progress bar customization
 - Parent and milestone taskbar appearance
+- Segmented task tooltip (`tooltipSettings.showSegmentTooltip: true`) for split-task segments and task-level gap hover
+- Rollups (`showRollups: true`, `taskFields.isRollup`) on parent taskbars
+- Progress line (`progressLine.statusDate`, `lineColor`, `lineWidth`; inject `ProgressLine`)
+- S-Curve (`sCurveSettings.visible`, `dataSet[]`, inject `SCurve`)
 
 ### Event Markers and Holidays
 📄 **Read:** [references/event-markers-and-holidays.md](references/event-markers-and-holidays.md)
@@ -301,6 +325,8 @@ Use this skill when the user needs to:
 - Excel export (basic, custom data source, multiple Gantt charts)
 - PDF export (basic, header/footer, customization)
 - Export properties and callbacks
+- ICS export (`IcsExport`, `allowIcsExport`, `IcsExport` toolbar item, `icsExport()`), including summary, milestone, unscheduled-task filters and timezone
+- PDF cross-page predecessor rendering; control with `showPredecessorLines` in `pdfExport()` options
 
 ### Rows and Scrolling
 📄 **Read:** [references/rows-and-scrolling.md](references/rows-and-scrolling.md)
@@ -324,6 +350,7 @@ Use this skill when the user needs to:
 - Responsive container: `height: '100%'`, `width: '100%'` (parent needs explicit height)
 - Virtual scrolling: `enableVirtualization: true`, inject `VirtualScroll`
 - `enableTimelineVirtualization` — render only visible timeline columns
+- DOM virtualization: `enableDomVirtualization: true`, inject `DomVirtualization`, configure `domVirtualizationSettings.rowBuffer` (default `20`)
 
 ### Layout and Splitter
 📄 **Read:** [references/layout-and-splitter.md](references/layout-and-splitter.md)
@@ -410,6 +437,66 @@ Use this skill when the user needs to:
 - `currencyCode` — set currency for monetary columns
 
 ---
+
+## Advanced Feature Index
+
+Use the category reference above, plus the following implementation surface:
+
+### 1. Task Non-Working Highlight
+
+Inject `DayMarkers` and set `highlightProjectNonWorkingTime` and/or `highlightTaskNonWorkingTime`. Project highlights use project-calendar holidays/weekends/ranges; task highlights use the selected task calendar. These flags change visualization, not duration or scheduling.
+
+### 2. Cross-Page Dependency Rendering
+
+PDF export preserves predecessor lines across exported PDF pages. Enable/disable with `pdfExport({ showPredecessorLines: true })`. Both endpoints must be included by the exported view/data and must use valid `taskFields.dependency` values. Pagination, filtering, inactive tasks, and unscheduled endpoints affect visible connectors.
+
+### 3. S-Curve
+
+Inject `SCurve`, set `sCurveSettings.visible: true`, and supply `dataSet: [{ field: 'Progress'|'Duration', color }]`. It uses scheduled child tasks with valid start/duration values and supports `tooltipSettings.sCurve`.
+
+### 4. Recurrence and Task-Calendar Inheritance
+
+Map `taskFields.calendarId` and configure `calendarSettings.taskCalendars`. Set `parentId` on a task calendar to inherit `workWeek`, `workingTime`, `weekWorkingTime`, holidays, and exceptions. Set `recurrence` on holidays/exceptions with `frequency`, optional interval/selectors, and `count` or `until`.
+
+### 5. Rollup Support
+
+Map `taskFields.isRollup` and set `showRollups: true`. Child records with `IsRollup: true` display on the parent taskbar and follow schedule edits. Collapsed MultiTaskbar parents do not display rollups; expand the parent.
+
+### 6. Inactive Task Support
+
+Inject `InactiveTask` and map `taskFields.inActiveState`. `true` excludes a task from active scheduling, parent roll-up, dependencies-as-successor behavior, and critical path while preserving its row and dates. Use `updateInActiveTaskStateByID([{ id, isInActive }, ...])` for batch updates.
+
+### 7. Copy-Paste Support
+
+Set `allowTaskCopyPaste: true`, `allowSelection: true`, row/Both selection mode, and Multiple selection for multi-task copy. Inject `Edit`, set `editSettings.allowAdding: true`, and use Ctrl/Cmd+C and Ctrl/Cmd+V. There is no touch gesture or toolbar item.
+
+### 8. Stacked Header Support
+
+Create nested `columns` objects with `{ headerText, columns: [...] }`. Child columns retain sorting, filtering, resize, reorder, format, editing, freeze, and visibility behavior. Multiple nested levels are supported.
+
+### 9. Multiple Baseline Support
+
+Enable `renderBaseline: true` and map primary baseline fields plus `baselineStartDate1...5`, `baselineEndDate1...5`, and `baselineDuration1...5`. Capture plans with `setBaseline(index)` (`0`–`5`), toggle with `showBaseline('baselineN', visible)`, and clear with `clearBaseline('baselineN')`.
+
+### 10. ICS Export Support
+
+Inject `IcsExport`, set `allowIcsExport: true`, and call `icsExport(options)`. Options are `fileName`, `includeSummaryTasks`, `includeMilestones`, `includeUnscheduledTasks`, and `timezone`.
+
+### 11. Aggregate Column Support
+
+Inject `Aggregate` and configure `aggregates[].columns[]`. Types are `Sum`, `Average`, `Min`, `Max`, `Count`, and `Custom`. Use `showChildSummary` to control parent summary rows and `customAggregate` for application-specific values.
+
+### 12. Progress Line Visualization
+
+Inject `ProgressLine` and set `progressLine.statusDate`, `lineColor`, and `lineWidth`. The status date determines the status/assessment reference; missing or invalid status dates do not render a line.
+
+### 13. Segmented Tooltip
+
+Set `tooltipSettings.showTooltip: true` and `tooltipSettings.showSegmentTooltip: true` for split-task segment hover data. A taskbar template remains available through `tooltipSettings.taskbar`; gap hover represents task-level information.
+
+### 14. DOM Virtualization
+
+Set `enableDomVirtualization: true`, inject `DomVirtualization`, and optionally set `domVirtualizationSettings.rowBuffer` (default `20`). A single virtual scrollbar serves grid/chart rows. Combine with `enableTimelineVirtualization: true` for long date ranges.
 
 ## Quick Start (Vue 3 — Composition API)
 
@@ -542,4 +629,15 @@ taskFields: { id: 'TaskID', name: 'TaskName', startDate: 'StartDate', duration: 
 | `enableCriticalPath` | Boolean | Highlights critical path tasks |
 | `baselineTemplate` | function/string | Custom baseline rendering for planned schedules and advanced baseline layouts |
 | `enableInfiniteTimelineScroll` | boolean | Enable infinite horizontal timeline scrolling by extending the visible range as the user navigates |
+| `enableDomVirtualization` | boolean | Render only viewport rows plus a DOM buffer |
+| `domVirtualizationSettings` | Object | DOM row buffer settings (`rowBuffer`, default `20`) |
+| `allowTaskCopyPaste` | boolean | Enable keyboard copy/paste with row-based selection |
+| `highlightProjectNonWorkingTime` | boolean | Highlight project calendar non-working periods |
+| `highlightTaskNonWorkingTime` | boolean | Highlight task-calendar non-working periods |
+| `showRollups` | boolean | Render child rollups on parent taskbars |
+| `progressLine` | Object | Status date and line appearance |
+| `sCurveSettings` | Object | S-Curve visibility and `Progress`/`Duration` datasets |
+| `tooltipSettings.showSegmentTooltip` | boolean | Segment-specific tooltip for split tasks |
+| `aggregates` | Array | Summary/aggregate column definitions |
+| `allowIcsExport` | boolean | Enables ICS export support |
 

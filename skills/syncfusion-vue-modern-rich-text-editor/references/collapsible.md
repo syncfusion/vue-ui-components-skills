@@ -7,6 +7,7 @@
 - [Commands Support](#commands-support)
 - [Basic Configuration](#basic-configuration)
 - [Example](#example)
+- [Indentation Shortcuts](#indentation-shortcuts)
 - [API References](#api-references)
 
 ---
@@ -19,7 +20,7 @@ The Modern Rich Text Editor ships five collapsible variants:
 - **Collapsible Paragraph** — A regular paragraph that can be collapsed
 - **Collapsible Heading 1-4** — Collapsible section headers at different hierarchy levels
 
-**Access Method:** Collapsible sections are reached **only** through the slash-command popup. There is no dedicated public toolbar item for them.
+**Access Method:** Collapsible sections are reached through the slash-command popup, or through the `Collapsible` dropdown toolbar item, which lists the same five entries. Both need `collapsibleExtension`, which is part of `standardExtension`.
 
 ---
 
@@ -55,15 +56,19 @@ The `collapsible` command accepts a `ToggleCollapsiblePayload` where:
 | `Collapsible Heading 3` | `collapsible` | `{ triggerType: 'heading', level: 3 }` |
 | `Collapsible Heading 4` | `collapsible` | `{ triggerType: 'heading', level: 4 }` |
 
+Slash command is an extension. If `slashCommandExtension` is not loaded, the popup is not available even when `slashCommandSettings.items` is set. See [features.md](features.md) for the full slash command setup and its `itemSelect` event.
+
 ---
 
 ## Basic Configuration
 
-Enable `slashCommandSettings` and list the five collapsible entries in `slashCommandSettings.items` to expose them through the slash command popup:
+Load `standardExtension` and list the five collapsible entries in `slashCommandSettings.items` to expose them through the slash command popup:
 
 ```ts
+import { standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const extensions = [standardExtension];
 const slashCommandSettings = {
-  enable: true,
   items: [
     'Collapsible Paragraph',
     'Collapsible Heading 1',
@@ -82,22 +87,21 @@ Each entry is a string identifier from `SlashCommandItems`.
 
 Complete example with collapsible section support:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
+    :extensions="extensions"
     :slashCommandSettings="slashCommandSettings"
     placeholder="Type / for collapsible sections...">
   </ejs-richtexteditor-ui>
 </template>
 
 <script setup>
-import { provide } from 'vue';
-import { RichTextEditorUIComponent as EjsRichtexteditorUi, SlashCommand } from '@syncfusion/ej2-vue-richtexteditor-ui';
+import { RichTextEditorUIComponent as EjsRichtexteditorUi, standardExtension } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-provide('richtexteditor-ui', [SlashCommand]);
+const extensions = [standardExtension];
 
 const slashCommandSettings = {
-  enable: true,
   items: [
     'Collapsible Paragraph',
     'Collapsible Heading 1',
@@ -135,24 +139,32 @@ Collapsible sections support nested content. Users can add multiple paragraphs, 
 
 ---
 
+## Indentation Shortcuts
+
+| Action | Windows / Linux | macOS | Description |
+| :--- | :--- | :--- | :--- |
+| **Indent** | <kbd>Tab</kbd> | <kbd>Tab</kbd> | Increases the indentation level of a list item or text. |
+| **Outdent** | <kbd>Shift</kbd> + <kbd>Tab</kbd> | <kbd>Shift</kbd> + <kbd>Tab</kbd> | Decreases the indentation level of a list item or text. |
+
+---
+
 ## API References
 
 ### CollapsibleCommandBuilder
 
-Insert or toggle collapsible sections programmatically.
+Builder for the collapsible command.
 
 **Location:** `ej2.syncfusion.com/vue/documentation/api/richtexteditor-ui/collapsiblecommandbuilder`
 
+**Methods:**
+- `triggerType(type: 'paragraph' | 'heading'): this` — Set trigger type. Returns `this`.
+- `level(level: 1 | 2 | 3 | 4): this` — Set heading level (required when `triggerType` is `'heading'`). Returns `this`.
+- `apply(): void` — Execute the collapsible command. Returns `void`.
+
 **Usage Example:**
 
-```typescript
-editor.value?.executeCommand({
-  command: 'Collapsible',
-  value: {
-    title: 'Expand to see details',
-    collapsed: false
-  }
-});
+```ts
+editor.value.ej2Instances.commands().collapsible().triggerType('heading').level(2).apply();
 ```
 
 ---
@@ -164,4 +176,3 @@ editor.value?.executeCommand({
 - [Code Block](codeblock.md)
 - [Callout](callout.md)
 - [Getting Started](getting-started.md)
-

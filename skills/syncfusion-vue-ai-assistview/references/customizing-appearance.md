@@ -94,14 +94,14 @@ const onPromptRequest = (args) => {
 
 ## AI Response Avatar
 
-The `responseIconCss` property allows customization of the AI assistant avatar that appears alongside AI responses. By default, the built-in `e-assistview-icon` class is used.
+The `assistantIcon` property allows customization of the AI assistant avatar that appears alongside AI responses. By default, the built-in `e-assistview-icon` class is used.
 
 ### Basic Usage
 
 ```vue
 <template>
   <ejs-aiassistview
-    responseIconCss="e-icons e-bot"
+    assistantIcon="e-icons e-bot"
     ref="aiassist"
   />
 </template>
@@ -114,19 +114,19 @@ The `responseIconCss` property allows customization of the AI assistant avatar t
   <div style="height: 400px; width: 600px;">
     <!-- Bot icon -->
     <ejs-aiassistview
-      responseIconCss="e-icons e-bot"
+      assistantIcon="e-icons e-bot"
       ref="aiassist1"
     />
     
     <!-- Lightbulb icon (for assistant) -->
     <ejs-aiassistview
-      responseIconCss="e-icons e-lightbulb"
+      assistantIcon="e-icons e-lightbulb"
       ref="aiassist2"
     />
     
     <!-- Question icon -->
     <ejs-aiassistview
-      responseIconCss="e-icons e-question-mark"
+      assistantIcon="e-icons e-question-mark"
       ref="aiassist3"
     />
     
@@ -145,7 +145,7 @@ The `responseIconCss` property allows customization of the AI assistant avatar t
   <div style="height: 400px; width: 600px;">
     <ejs-aiassistview
       ref="aiassist"
-      responseIconCss="e-icons e-bullet-4"
+      assistantIcon="e-icons e-bullet-4"
       :prompts="samplePrompts"
       :prompt-request="onPromptRequest"
     />
@@ -326,7 +326,7 @@ Use consistent avatars and theming throughout your application:
 <template>
   <ejs-aiassistview
     promptIconCss="e-icons e-user"
-    responseIconCss="e-icons e-bot"
+    assistantIcon="e-icons e-bot"
   />
 </template>
 

@@ -25,6 +25,8 @@
 - [PDF Export with Task Label Template](#pdf-export-with-task-label-template)
 - [PDF Export with Header Template](#pdf-export-with-header-template)
 - [Export Events](#export-events)
+- [ICS Export](#ics-export)
+- [Cross-Page Dependency Rendering](#cross-page-dependency-rendering)
 
 ## Export Overview
 
@@ -788,3 +790,56 @@ function onPdfHeader(args) {
 | `pdfQueryTimelineCellInfo` | For each timeline header cell during PDF export | modify `args.timelineCell.backgroundColor` |
 | `pdfQueryTaskbarInfo` | For each taskbar during PDF export | modify taskbar colors and templates |
 | `pdfColumnHeaderQueryCellInfo` | For each column header during PDF export | modify header template image/text |
+
+## ICS Export
+
+Inject `IcsExport`, enable `allowIcsExport`, and call `icsExport()`:
+
+```vue
+<ejs-gantt
+  ref="gantt"
+  :allowIcsExport="true"
+  :toolbar="['IcsExport']"
+  :toolbarClick="toolbarClick"
+></ejs-gantt>
+
+<script setup>
+import { ref, provide } from 'vue';
+import { IcsExport, Toolbar } from '@syncfusion/ej2-vue-gantt';
+const gantt = ref(null);
+const toolbarClick = (args) => {
+  if (args.item.id.includes('icsexport')) {
+    gantt.value.ej2Instances.icsExport({
+      fileName: 'project.ics',
+      includeSummaryTasks: false,
+      includeMilestones: true,
+      includeUnscheduledTasks: false,
+      timezone: 'UTC'
+    });
+  }
+};
+provide('gantt', [Toolbar, IcsExport]);
+</script>
+```
+
+| Option | Type | Behavior |
+|---|---|---|
+| `fileName` | string | Export file name |
+| `includeSummaryTasks` | boolean | Include parent/summary tasks |
+| `includeMilestones` | boolean | Include milestone tasks |
+| `includeUnscheduledTasks` | boolean | Include tasks without a complete schedule |
+| `timezone` | string | Source timezone used to serialize task dates |
+
+ICS export requires a toolbar module and IcsExport module injection. The generated iCalendar can be imported into Outlook, Google Calendar, Apple Calendar, and compatible clients. It exports task schedule information, not Gantt visual styles, baselines, resource assignments, rollups, progress-line/S-Curve overlays, or custom templates.
+
+## Cross-Page Dependency Rendering
+
+PDF export calculates predecessor/connector lines across the entire Gantt and includes them when a dependency is drawn across multiple PDF pages. This is distinct from DOM/timeline virtualization in the browser and is controlled through PDF export options:
+
+```js
+gantt.pdfExport({
+  showPredecessorLines: true
+});
+```
+
+Set `showPredecessorLines: false` to omit dependency connectors. Connector types, lag/lead offsets, critical-path styling, and the mapped `taskFields.dependency` field determine the source dependency. If a task is inactive or removed from the exported flat dataset, the export follows the exported task set and schedule; inactive/unrendered/filtered records can therefore remove or disconnect a connector in the exported result.

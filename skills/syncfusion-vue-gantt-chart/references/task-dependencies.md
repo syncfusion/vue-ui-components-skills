@@ -17,6 +17,7 @@ Define relationships between tasks so that the Gantt Chart enforces sequencing a
 - [Dependency Validation Modes](#dependency-validation-modes)
 - [Show / Hide Dependency Lines](#show--hide-dependency-lines)
 - [Gotchas](#gotchas)
+- [Cross-Page Dependency Rendering](#cross-page-dependency-rendering)
 
 ## Dependency Types
 
@@ -305,3 +306,18 @@ container.style.visibility = 'visible'; // show
 - **Invalid predecessor string** triggers `actionFailure` — only numeric IDs and valid type codes (FS/SS/FF/SF) are accepted
 - **Circular dependency** is caught and rejected by the validation engine
 - **Lag unit follows `durationUnit`** — if `durationUnit` is `hour`, lag `+2` means 2 hours, not 2 days
+
+## Cross-Page Dependency Rendering
+
+Cross-page rendering refers to PDF export where a predecessor and successor occur on different exported PDF pages. The export engine reconnects connector geometry across page boundaries; this behavior does not require a separate dependency property.
+
+```js
+gantt.pdfExport({
+  showPredecessorLines: true,
+  fileName: 'project-schedule.pdf'
+});
+```
+
+Keep `showPredecessorLines: true` to include predecessor lines. Set it to `false` to omit them. Dependencies are sourced from `taskFields.dependency` and also respect allowed dependency types, lag/lead offsets, critical-path status, and whether both endpoint tasks are included in the exported view/data.
+
+PDF pagination can split task rows or chart areas. Existing lines are recalculated to endpoint positions on their respective pages. Column-only exports, hidden rows filtered out of export data, unscheduled endpoints, or inactive endpoints that are excluded from the export can prevent a complete line. Use consistent `projectStartDate/projectEndDate`, `timelineSettings`, page orientation, and export current-view settings before debugging cross-page connector gaps.

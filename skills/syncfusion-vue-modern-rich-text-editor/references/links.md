@@ -5,13 +5,18 @@ This reference covers link insertion, configuration, editing, removal, and link-
 ## Table of Contents
 
 - [Overview](#overview)
+- [Required Extension and Items](#required-extension-and-items)
 - [Link Settings](#link-settings)
 - [Link Insertion](#link-insertion)
 - [Link Quick Toolbar](#link-quick-toolbar)
 - [Protocol Configuration](#protocol-configuration)
 - [Link Target Configuration](#link-target-configuration)
 - [Programmatic Link Control](#programmatic-link-control)
+- [Security: allowedProtocols](#security-allowedprotocols)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Events](#events)
+- [Common Use Cases](#common-use-cases)
+- [Pitfalls and Troubleshooting](#pitfalls-and-troubleshooting)
 
 ---
 
@@ -21,11 +26,26 @@ The Modern Rich Text Editor provides comprehensive link support including automa
 
 ---
 
+## Required Extension and Items
+
+| What | Value |
+| --- | --- |
+| Extension | `linkExtension` (included in `basicExtension` and `standardExtension`) |
+| Toolbar item | `'Link'` (already in the default toolbar) |
+| Quick toolbar | `quickToolbarSettings.link`: `'Open'`, `'Copy'`, `'Edit'`, `'Remove'`, `'\|'` |
+| Slash command item | `'Link'` (in the default `slashCommandSettings.items`; needs `slashCommandExtension`) |
+| Command builder | `editor.value.ej2Instances.commands().link()` |
+| Shortcut action | `link` (default `ctrl+k`, Cmd+K on macOS) |
+
+Because `basicExtension` is loaded when `extensions` is empty, links work with no `extensions` prop at all. If you pass a custom `extensions` array without `basicExtension`, add `linkExtension` explicitly (it is exported from `@syncfusion/ej2-vue-richtexteditor-ui`).
+
+---
+
 ## Link Settings
 
 Configure link behavior through the `linkSettings` property:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
     :linkSettings="linkSettings"
@@ -64,7 +84,7 @@ const linkSettings = {
 
 Click the `Link` toolbar item to open the Insert Link dialog.
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui :toolbarSettings="toolbarSettings"></ejs-richtexteditor-ui>
 </template>
@@ -78,15 +98,21 @@ const toolbarSettings = {
 </script>
 ```
 
+Other ways to open it: press <kbd>Ctrl</kbd>+<kbd>K</kbd>, or type `/` and choose **Link**. When the caret is already inside a link, the same button or shortcut opens the dialog pre-filled to edit that link.
+
 **Dialog Fields:**
-- **URL** — The link destination (http/https URL, mailto email, tel phone number, or relative path)
-- **Display Text** — Text shown as the link anchor
+- **Web address** — The link destination (http/https URL, mailto email, tel phone number, or relative path). When `autoPrependProtocol` is `true`, a protocol dropdown lists `allowedProtocols`
+- **Display Text** — Text shown as the link anchor (defaults to the selected text; when empty the URL is used)
 - **Tooltip Title** — Title attribute displayed on hover (optional)
-- **Open Link in New Window** — Checkbox to set `target="_blank"`
+- **Open Link in New Window** — Checkbox to set `target="_blank"`; when unchecked, `linkSettings.defaultTarget` is used
+
+The Insert button is blocked and the URL field gets the `e-error` class when the address is empty or uses a protocol that is not in `allowedProtocols`.
 
 ### Paste to Link
 
 When `linkSettings.linkOnPaste` is `true`, pasting a URL over selected text converts it into a hyperlink.
+
+The editor intercepts a paste whose clipboard text is a single URL-like token (no spaces). With a selection, the selected text becomes the link text; with an empty selection, the URL itself is inserted as linked text. Text that merely contains a URL among other words is pasted normally.
 
 **Recognized URL patterns:**
 - Full URL with protocol: `https://example.com`
@@ -95,7 +121,7 @@ When `linkSettings.linkOnPaste` is `true`, pasting a URL over selected text conv
 - Host without protocol: `www.example.com`
 - Relative path: `/page`, `?query=1`, `#section`
 
-```html
+```vue
 <script setup>
 const linkSettings = {
   linkOnPaste: true,
@@ -123,9 +149,11 @@ The Link Quick Toolbar appears when the caret is positioned inside a link (`<a>`
 | `Remove` | Unlinks the selection — removes the `<a>` wrapper but keeps the link text |
 | `\|` | Visual separator between action groups |
 
+Only the keys you set in `quickToolbarSettings` are replaced; `image`, `table`, etc. keep their defaults. Set `quickToolbarSettings.enable: false` to turn off all quick toolbars. Use the short names `'Open'`, `'Copy'`, `'Edit'`, `'Remove'` (not `'OpenLink'`, `'CopyLink'`, and so on, which appear in one source comment but are not the real values).
+
 ### Default Configuration
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui :quickToolbarSettings="quickToolbarSettings"></ejs-richtexteditor-ui>
 </template>
@@ -144,7 +172,7 @@ const quickToolbarSettings = {
 
 Reorder items or add custom actions by modifying the `link` array:
 
-```html
+```vue
 <script setup>
 const quickToolbarSettings = {
   enable: true,
@@ -157,7 +185,7 @@ const quickToolbarSettings = {
 
 Mix built-in and custom items in the `link` array. Custom items route through `toolbarSettings.itemClicked`:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
     :toolbarSettings="toolbarSettings"
@@ -214,7 +242,7 @@ The `linkOnPaste` property controls whether pasting a URL over selected text con
 - Emails: `user@example.com` (with or without `mailto:`)
 - Phone numbers: `+1-234-5678` (with or without `tel:`)
 
-```html
+```vue
 <script setup>
 const linkSettings = {
   linkOnPaste: true
@@ -235,7 +263,7 @@ When `autoPrependProtocol` is `true`, the editor prepends `defaultProtocol` to U
 
 **Note:** Relative URLs (`/path`, `?query`, `#anchor`) are never prepended.
 
-```html
+```vue
 <script setup>
 const linkSettings = {
   autoPrependProtocol: true,
@@ -263,7 +291,7 @@ These cover the four link shapes the editor creates:
 - Email: `mailto:user@example.com`
 - Phone: `tel:+1-234-567-8900`
 
-```html
+```vue
 <script setup>
 const linkSettings = {
   allowedProtocols: ['http', 'https', 'mailto', 'tel', 'ftp']
@@ -289,7 +317,7 @@ The `defaultTarget` property sets the `target` attribute applied to links create
 
 The Insert Link dialog exposes an **"Open link in new window"** checkbox. When checked, the link gets `target="_blank"`. When unchecked, it uses `linkSettings.defaultTarget`.
 
-```html
+```vue
 <script setup>
 const linkSettings = {
   defaultTarget: '_blank'
@@ -309,7 +337,7 @@ The Link Quick Toolbar's `Open` item always uses `window.open(href, target || '_
 
 Programmatically insert and modify links using the fluent `commands()` builder:
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui ref="editor"></ejs-richtexteditor-ui>
   <button @click="insertLink">Insert Link</button>
@@ -323,39 +351,75 @@ import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej
 
 const editor = ref(null);
 
-const insertLink = () => {
-  editor.value.ej2Instances.commands()
+const insertLink = async () => {
+  const result = await editor.value.ej2Instances.commands()
     .link()
-    .href('https://example.com')
+    .url('https://example.com')
     .text('Example Link')
     .title('Visit Example')
     .target('_blank')
     .apply();
+  console.log(result.status); // 'success' | 'noop' | 'cancelled' | 'aborted' | 'failed'
 };
 
 const editLink = () => {
-  // Edit the current link (must be positioned inside a link)
+  // Edit the link that contains the caret
   editor.value.ej2Instances.commands()
     .link()
-    .href('https://newurl.com')
+    .operation('edit')
+    .url('https://newurl.com')
     .apply();
 };
 
 const removeLink = () => {
   // Remove the current link
-  editor.value.ej2Instances.commands().unlink().apply();
+  editor.value.ej2Instances.commands().link().operation('remove').apply();
 };
 </script>
 ```
 
-### Link Command Properties
+### Link Command Builder Methods
 
-| Property | Type | Purpose |
+`commands()` returns the command executor; `link()` returns a `LinkCommandBuilder`. Every chain ends with `apply()`, which returns `Promise<CommandExecutedEventArgs>`.
+
+| Builder method | Parameter | Effect |
 | --- | --- | --- |
+| `url(value)` | `string` | Sets the address (`href` and `url`) |
+| `href(value)` | `string` | Sets the address |
+| `text(value)` | `string` | Visible text of the link |
+| `displayText(value)` | `string` | Alias of `text()`; wins over `text()` when both are set |
+| `title(value)` | `string \| null` | `title` attribute |
+| `target(value)` | `'_blank' \| '_self' \| string \| null` | `target` attribute |
+| `operation(op)` | `'insert' \| 'edit' \| 'remove' \| 'open' \| 'copy'` | Default `'insert'` |
+| `apply()` | - | Runs the `link` command |
+
+Notes:
+- `insert` / `edit` do nothing when the address is empty.
+- `open` and `copy` need the address: `commands().link().operation('open').url(href).target('_blank').apply()`.
+- There is no `rel()` builder method and no `unlink()` command. The `link` command value (`LinkCommand`) has a `rel` field; set it by changing `args.value.rel` in `beforeCommandExecute` (see [Common Use Cases](#common-use-cases)).
+
+--- | --- | --- |
 | `href` | `string` | The link destination URL |
 | `text` | `string` | The anchor text displayed to the user |
 | `title` | `string` | The `title` attribute (tooltip text) |
 | `target` | `string` | The `target` attribute (`'_blank'`, `'_self'`, etc.) |
+
+---
+
+## Security: allowedProtocols
+
+`allowedProtocols` is the main guard against `javascript:`, `data:` and `vbscript:` links entered by users.
+
+Where it is enforced:
+- The Insert Link dialog (Insert/Update is blocked for a disallowed protocol).
+- Link on paste (a pasted URL with a disallowed protocol is inserted as plain text, never as a link).
+
+Where it is **not** enforced:
+- `commands().link()...apply()` calls from your code. The builder passes the address straight to the link plugin. Validate addresses yourself, or enforce a policy for every source in `beforeCommandExecute` (see [Common Use Cases](#common-use-cases)).
+
+`defaultProtocol` must be in `allowedProtocols`; otherwise a console warning is logged and the first allowed protocol is used. Protocols are compared case-insensitively.
+
+Independent of `allowedProtocols`, the editor's schema and HTML sanitizer strip `javascript:` / `vbscript:` links, `<script>` and `on*` attributes from loaded or source-edited HTML. Always sanitize again on the server; client-side checks can be bypassed.
 
 ---
 
@@ -366,13 +430,27 @@ const removeLink = () => {
 **Windows/Linux:** <kbd>Ctrl</kbd>+<kbd>K</kbd>
 **macOS:** <kbd>⌘</kbd>+<kbd>K</kbd>
 
-Opens the Insert Link dialog to create or edit a link.
+Opens the Insert Link dialog to create or edit a link (action key `link`).
+
+Override it with the top-level `keyBindings` property (`ctrl` maps to Cmd on macOS automatically). It is not part of `toolbarSettings`:
+
+```vue
+<template>
+  <ejs-richtexteditor-ui :keyBindings="keyBindings"></ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const keyBindings = { link: 'ctrl+shift+k' };
+</script>
+```
 
 ---
 
 ## Complete Link Configuration Example
 
-```html
+```vue
 <template>
   <ejs-richtexteditor-ui
     :toolbarSettings="toolbarSettings"
@@ -408,3 +486,105 @@ const quickToolbarSettings = {
 };
 </script>
 ```
+
+---
+
+## Events
+
+| Event | Relevance to links |
+| --- | --- |
+| `beforeCommandExecute` | Raised for `args.command === 'link'` from the dialog and the quick toolbar actions (`source: 'dialog'`) and from the API (`source: 'api'`). Link on paste is also reported with `source: 'api'`, so do not use `source` alone to tell paste from code. `args.value` is the `LinkCommand` (`operation`, `href`/`url`, `displayText`/`text`, `title`, `target`, `rel`). Set `args.cancel = true` to stop it, or change `args.value`. |
+| `commandExecuted` | After the `link` command: `status`, `documentChanged`, final `value`. |
+| `beforeDialogOpen` / `beforeDialogClose` | `args.source === 'Link'` for the link dialog. Cancelable. |
+
+---
+
+## Common Use Cases
+
+### Force every link to open in a new tab with rel="noopener noreferrer"
+
+```vue
+<template>
+  <ejs-richtexteditor-ui
+    :linkSettings="linkSettings"
+    :beforeCommandExecute="onBeforeCommandExecute">
+  </ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const linkSettings = { defaultTarget: '_blank' };
+
+const onBeforeCommandExecute = (args) => {
+  if (args.command === 'link' && (args.value.operation === 'insert' || args.value.operation === 'edit')) {
+    args.value = { ...args.value, target: '_blank', rel: 'noopener noreferrer' };
+  }
+};
+</script>
+```
+
+### Allow only HTTPS links from any source (dialog, paste and API)
+
+```vue
+<template>
+  <ejs-richtexteditor-ui
+    :linkSettings="linkSettings"
+    :beforeCommandExecute="onBeforeCommandExecute">
+  </ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const linkSettings = { allowedProtocols: ['https'], defaultProtocol: 'https' };
+
+const isSafe = (href) => /^https:\/\//i.test(href) || /^[/?#]/.test(href);
+
+const onBeforeCommandExecute = (args) => {
+  if (args.command === 'link' && (args.value.operation === 'insert' || args.value.operation === 'edit')) {
+    const href = (args.value.href || args.value.url || '').trim();
+    if (!isSafe(href)) {
+      args.cancel = true; // also covers commands().link() calls, which skip allowedProtocols
+    }
+  }
+};
+</script>
+```
+
+### Other link policies
+
+```js
+// Same-tab internal links, no automatic https
+const linkSettings = { defaultTarget: '_self', autoPrependProtocol: false };
+
+// Allow phone and email links only
+const linkSettings = { allowedProtocols: ['mailto', 'tel'], defaultProtocol: 'mailto' };
+
+// Disable auto-linking on paste
+const linkSettings = { linkOnPaste: false };
+```
+
+### Track links created by users
+
+```js
+const onCommandExecuted = (args) => {
+  if (args.command === 'link' && args.status === 'success' && args.value.operation !== 'remove') {
+    console.log('Link saved by', args.source, args.value);
+  }
+};
+```
+
+Bind it with `:commandExecuted="onCommandExecuted"`.
+
+---
+
+## Pitfalls and Troubleshooting
+
+- **Link button missing**: `toolbarSettings.items` replaces the whole toolbar; include `'Link'`. With a custom `extensions` array that lacks `basicExtension`, add `linkExtension`.
+- **`defaultProtocol` not in `allowedProtocols`**: a console warning is logged and the first allowed protocol is used.
+- **Programmatic links bypass `allowedProtocols`**: validate in `beforeCommandExecute` or before calling `apply()`.
+- **Wrong quick toolbar names**: use `'Open' | 'Copy' | 'Edit' | 'Remove'`, not `'OpenLink'` etc.
+- **No `rel` builder**: set `rel` through `beforeCommandExecute` by replacing `args.value`.
+- **"Open in new window" unchecked still opens in a new tab**: unchecked means `defaultTarget`, which is `'_blank'` by default. Set `defaultTarget: '_self'` (or `''`) to change that.
+- **Use the current API**: `'Link'`, `linkExtension`, `beforeCommandExecute`/`commandExecuted` and `commands().link()`.

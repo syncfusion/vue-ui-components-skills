@@ -14,6 +14,10 @@
 - [Data Markers / Indicators](#data-markers--indicators)
 - [Taskbar Styling](#taskbar-styling)
 - [Connector Lines](#connector-lines)
+- [Segmented Tooltip](#segmented-tooltip)
+- [Rollups](#rollups)
+- [Progress Line](#progress-line)
+- [S-Curve](#s-curve)
 
 ## Taskbar Overview
 
@@ -429,3 +433,93 @@ Connector lines visually represent task dependencies. Customize their appearance
 - The `Predecessor` field in task data defines the dependency (e.g., `"2FS"` = Task 2 Finish-to-Start)
 - Adjust `connectorLineWidth` to make dependency lines more or less prominent
 - Use `connectorLineBackground` with project branding colors or status indicators
+
+## Segmented Tooltip
+
+Split tasks can display segment-specific hover information. Enable the normal tooltip and segmented mode:
+
+```vue
+<ejs-gantt
+  :taskFields="{ id: 'TaskID', name: 'TaskName', startDate: 'StartDate',
+    duration: 'Duration', segments: 'Segments', parentID: 'ParentID' }"
+  :tooltipSettings="{ showTooltip: true, showSegmentTooltip: true }"
+></ejs-gantt>
+```
+
+`tooltipSettings.showTooltip` defaults to `true`; `showSegmentTooltip` defaults to `false`. On segment hover, the tooltip represents the segment. Hovering the gap between segments represents the parent task. A custom `tooltipSettings.taskbar` template receives task/segment context and can be used for segment-specific display.
+
+Segment tooltips work with hierarchical/segmented taskbar rendering and follow timeline/row virtualization as rows become visible. They do not create or merge segments.
+
+## Rollups
+
+Map child tasks that should appear on their parent:
+
+```vue
+<ejs-gantt
+  :showRollups="true"
+  :taskFields="{ id: 'TaskID', name: 'TaskName', startDate: 'StartDate',
+    duration: 'Duration', parentID: 'ParentID', isRollup: 'IsRollup' }"
+  :editSettings="{ allowEditing: true, allowTaskbarEditing: true }"
+></ejs-gantt>
+```
+
+Only records with `IsRollup: true` render on the parent. Rollups remain on an expanded/collapsed parent taskbar in standard project view and update after child drag/edit. In MultiTaskbar collapsed-parent scenarios, rollups are not shown; expand the parent to view them. Rollups do not change dependency or scheduling values.
+
+## Progress Line
+
+Inject `ProgressLine` and set status-date/line appearance:
+
+```vue
+<ejs-gantt :progressLine="progressLine"></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { ProgressLine } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [ProgressLine]);
+
+const progressLine = {
+  statusDate: new Date('2026-04-07'),
+  lineColor: '#e3165b',
+  lineWidth: 2
+};
+</script>
+```
+
+| Property | Type | Default | Behavior |
+|---|---|---|---|
+| `statusDate` | Date/string | `null` | Reference date; line is absent for missing/invalid value |
+| `lineColor` | string | theme | Any CSS color |
+| `lineWidth` | number | `2` | Values `<=0` use default width `2` |
+
+The line relates task progress to the status date and refreshes after data/taskbar edits and timeline/row viewport changes. It is for visualization; it does not alter task progress or schedule.
+
+## S-Curve
+
+Inject `SCurve` and configure one or both cumulative datasets:
+
+```vue
+<ejs-gantt :sCurveSettings="sCurveSettings"></ejs-gantt>
+
+<script setup>
+import { provide } from 'vue';
+import { SCurve } from '@syncfusion/ej2-vue-gantt';
+provide('gantt', [SCurve]);
+
+const sCurveSettings = {
+  visible: true,
+  dataSet: [
+    { field: 'Progress', color: '#4CAF50' },
+    { field: 'Duration', color: '#2196F3' }
+  ]
+};
+</script>
+```
+
+| S-Curve property | Type | Default | Description |
+|---|---|---|---|
+| `visible` | boolean | `false` | Enables the S-Curve overlay |
+| `dataSet` | `{ field, color }[]` | `[]` | Dataset definitions |
+| `dataSet[].field` | `'Progress'|'Duration'` | `null` | Metric |
+| `dataSet[].color` | string | `null` | Line/marker CSS color |
+
+The calculation uses scheduled child tasks with valid start dates/durations. Customize hover data with `tooltipSettings.sCurve`; fields include `field`, `name`, `date`, `percentage`, and `value` (duration dataset). S-Curve and progress-line overlays do not reschedule tasks and are recalculated from current schedule data.

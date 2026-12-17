@@ -1,6 +1,6 @@
 # Editor Events Reference
 
-This reference covers all events emitted by the Modern Rich Text Editor component, including change, focus, blur, action lifecycle events, and toolbar status updates.
+This reference covers all events emitted by the Modern Rich Text Editor component, including change, focus, blur, command lifecycle events, and toolbar status updates.
 
 ## Table of Contents
 
@@ -8,8 +8,13 @@ This reference covers all events emitted by the Modern Rich Text Editor componen
 - [Lifecycle Events](#lifecycle-events)
 - [Focus & Blur Events](#focus--blur-events)
 - [Change Event](#change-event)
-- [Action Events](#action-events)
+- [Command Events](#command-events)
 - [Event Pattern Examples](#event-pattern-examples)
+- [Cancel a command](#cancel-a-command)
+- [Event Summary](#event-summary)
+- [Settings-Level Events](#settings-level-events)
+- [Image Upload Events](#image-upload-events)
+- [API Reference](#api-reference)
 
 ---
 
@@ -169,7 +174,7 @@ const onBlur = () => {
 
 ### change
 
-The `change` event fires whenever the editor content changes, such as when text is inserted, deleted, moved, replaced, or formatted. Its event arguments provide the updated document, selection state, action type, and affected nodes.
+The `change` event fires `saveInterval` milliseconds (default `10000`) after the latest edit, or when the editor loses focus. It reports content changes such as text inserted, deleted, moved, replaced, or formatted. Its event arguments provide the current value, the action type, and the affected nodes.
 
 ```html
 <template>
@@ -208,10 +213,10 @@ const onChange = (args) => {
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `action` | `string` | Type of action (e.g., 'Insert', 'Delete', 'Format') |
-| `affectedNodes` | `Node[]` | Array of affected DOM nodes |
-| `document` | `Document` | The current editor document |
-| `selection` | `Selection` | Current selection or caret position |
+| `name` | `string` | Event name (`'change'`) |
+| `value` | `string \| EditorDocument` | Current value in the configured `valueFormat` |
+| `action` | `DocumentChangeAction` | `'Insertion'`, `'Deletion'`, `'Moved'`, `'Replaced'`, `'Update'` or `'Unknown'` |
+| `affectedNodes` | `EditorNode[]` | Editor model nodes touched by the change (read `node.type`) |
 
 **Use cases:**
 - Track every content change for autosave
@@ -222,16 +227,16 @@ const onChange = (args) => {
 
 ---
 
-## Action Events
+## Command Events
 
-### actionBegin
+### beforeCommandExecute
 
-The `actionBegin` event fires **before** an editor action is executed (inserting, deleting, formatting, etc.). It provides details about the pending action and allows applications to monitor or customize editor behavior before the operation begins.
+The `beforeCommandExecute` event fires once **before** every command runs, whatever started it (toolbar, quick toolbar, keyboard shortcut, slash command, context menu, sidebar, dialog, the `commands()` API or a markdown-style input rule). Set `args.cancel = true` to stop the command.
 
 ```html
 <template>
   <div>
-    <ejs-richtexteditor-ui :actionBegin="onActionBegin"></ejs-richtexteditor-ui>
+    <ejs-richtexteditor-ui :beforeCommandExecute="onBeforeCommandExecute"></ejs-richtexteditor-ui>
     <button id="clear-btn" class="e-btn" style="margin-top: 15px;" @click="clearLogs">Clear Log</button>
     <div id="log-container" style="margin-top: 15px; padding: 10px; border: 1px solid #ddd; min-height: 50px; max-height: 200px; overflow-y: auto;">
       <div id="empty-message" style="color: #999; font-style: italic;">No events captured yet. Try typing or formatting some text...</div>
@@ -242,7 +247,7 @@ The `actionBegin` event fires **before** an editor action is executed (inserting
 <script setup>
 import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
 
-const onActionBegin = (args) => {
+const onBeforeCommandExecute = (args) => {
   const logContainer = document.getElementById('log-container');
   const emptyMessage = document.getElementById('empty-message');
   if (!logContainer) { return; }
@@ -254,7 +259,7 @@ const onActionBegin = (args) => {
   const logEntry = document.createElement('div');
   logEntry.style.fontSize = '12px';
   logEntry.style.marginBottom = '5px';
-  logEntry.innerText = `[actionBegin] ${new Date().toLocaleTimeString()} - Action: ${args.action}`;
+  logEntry.innerText = `[beforeCommandExecute] ${new Date().toLocaleTimeString()} - Command: ${args.command} (${args.source})`;
   logContainer.appendChild(logEntry);
 };
 
@@ -278,16 +283,16 @@ const clearLogs = () => {
 - Show loading indicators for long-running operations
 - Track undo/redo operations
 
-### actionComplete
+### commandExecuted
 
-The `actionComplete` event fires **after** an editor action has been executed. Use this event to respond to completed operations, update UI accordingly, or trigger post-action workflows.
+The `commandExecuted` event fires once **after** every command that ran, with the outcome in `args.status` (`'success'`, `'noop'`, `'cancelled'`, `'aborted'` or `'failed'`) and `args.documentChanged`. It does not fire for a command cancelled in `beforeCommandExecute`.
 
 ```html
 <template>
   <div>
     <ejs-richtexteditor-ui
       ref="editor"
-      :actionComplete="onActionComplete">
+      :commandExecuted="onCommandExecuted">
     </ejs-richtexteditor-ui>
     <div id="status" style="margin-top: 15px; padding: 10px; background-color: #f0f0f0;">
       Status: Ready
@@ -301,11 +306,11 @@ import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej
 
 const editor = ref(null);
 
-const onActionComplete = (args) => {
+const onCommandExecuted = (args) => {
   const statusElement = document.getElementById('status');
   if (statusElement) {
-    const actionName = args.action || 'Unknown';
-    statusElement.innerText = `Status: ${actionName} completed at ${new Date().toLocaleTimeString()}`;
+    const actionName = args.command || 'Unknown';
+    statusElement.innerText = `Status: ${actionName} (${args.status}) at ${new Date().toLocaleTimeString()}`;
   }
 };
 </script>
@@ -333,8 +338,8 @@ const onActionComplete = (args) => {
       :focus="onFocus"
       :blur="onBlur"
       :change="onChange"
-      :actionBegin="onActionBegin"
-      :actionComplete="onActionComplete">
+      :beforeCommandExecute="onBeforeCommandExecute"
+      :commandExecuted="onCommandExecuted">
     </ejs-richtexteditor-ui>
     <div style="margin-top: 20px; padding: 15px; background-color: #f9f9f9; border: 1px solid #ddd;">
       <h4>Event Log</h4>
@@ -383,12 +388,12 @@ const onChange = (args) => {
   addLog('change', `Action: ${args.action || 'Modified'}`);
 };
 
-const onActionBegin = (args) => {
-  addLog('actionBegin', `Starting: ${args.action}`);
+const onBeforeCommandExecute = (args) => {
+  addLog('beforeCommandExecute', `Starting: ${args.command}`);
 };
 
-const onActionComplete = (args) => {
-  addLog('actionComplete', `Completed: ${args.action}`);
+const onCommandExecuted = (args) => {
+  addLog('commandExecuted', `${args.command}: ${args.status}`);
 };
 
 const clearEventLog = () => {
@@ -463,3 +468,100 @@ const saveContent = async () => {
 };
 </script>
 ```
+
+### Cancel a command
+
+Set `args.cancel = true` synchronously in `beforeCommandExecute` to stop a command. Only editor-handled commands such as `print`, import/export, `showSourceCode`, `enterFullScreen`, `restoreVersion` and `insertAIContent` also allow changing `args.value` or returning a promise.
+
+```vue
+<template>
+  <ejs-richtexteditor-ui :beforeCommandExecute="onBefore"></ejs-richtexteditor-ui>
+</template>
+
+<script setup>
+import { RichTextEditorUIComponent as EjsRichtexteditorUi } from '@syncfusion/ej2-vue-richtexteditor-ui';
+
+const onBefore = (args) => {
+  if (args.command === 'bold' && args.source === 'keyboard') {
+    args.cancel = true; // stop Ctrl+B only; the toolbar button still works
+  }
+};
+</script>
+```
+
+---
+
+## Event Summary
+
+| Event | Raised when | Bound as |
+| --- | --- | --- |
+| `change` | `saveInterval` ms after the last edit, or on blur | `:change` |
+| `created` | The component is initialized and rendered | `:created` |
+| `destroyed` | The component is destroyed and removed | `:destroyed` |
+| `focus` | Focus enters the editor (editable area or toolbar) | `:focus` |
+| `blur` | Focus leaves the editor | `:blur` |
+| `beforeCommandExecute` | Before every command runs (cancelable) | `:beforeCommandExecute` |
+| `commandExecuted` | After every command that ran | `:commandExecuted` |
+
+Other component-level events (`selectionChanged`, `beforeKeyAction`, dialog, popup, upload, paste cleanup, resize, sidebar, AI and format painter events) are also bound as props.
+
+## Settings-Level Events
+
+These events live inside a settings object bound as a prop (for example `:toolbarSettings="toolbarSettings"`), not as top-level props.
+
+| Settings | Event | Purpose |
+| --- | --- | --- |
+| `toolbarSettings` | `itemClicked` | Fires for every main-toolbar click, built-in and custom. Branch on `args.item.id` to handle custom items. |
+| `toolbarSettings` | `updatedToolbarStatus` | Fires after the toolbar syncs its visual state with the current selection. |
+| `slashCommandSettings` | `itemSelect` | Fires when the user picks an item from the slash-command popup. |
+
+## Image Upload Events
+
+| Event | Purpose |
+| --- | --- |
+| `fileUploading` | Access the current request and set a request header before the upload is sent. |
+| `fileUploadSuccess` | Handle the server response after a successful upload. |
+| `beforeFileUpload`, `fileUploadFailed`, `fileRemoving` | Cancel an upload, handle a failure, or keep an uploaded image from being removed. |
+
+---
+
+## API Reference
+
+### BeforeCommandExecuteEventArgs
+
+Fields: `name`, `commandId`, `command`, `value` (writable for workflow commands only), `source` (`'toolbar' | 'quickToolbar' | 'keyboard' | 'slashCommand' | 'contextMenu' | 'sidebar' | 'dialog' | 'api' | 'inputRule'`), `isInteracted`, `originalEvent?`, `context?`, `cancel`.
+
+### CommandExecutedEventArgs
+
+Fields: `name`, `commandId`, `command`, `value`, `source`, `isInteracted`, `status` (`'success' | 'noop' | 'cancelled' | 'aborted' | 'failed'`), `documentChanged`, `reason?`, `context?`.
+
+### ChangeEventArgs
+
+Arguments of `change`. Fields: `name` (`'change'`), `value` (`string | EditorDocument`, in the configured `valueFormat`), `action` and `affectedNodes`.
+
+`action` is a `DocumentChangeAction`:
+
+- `'Insertion'`: content was added (typing, paste, insert command).
+- `'Deletion'`: content was removed (backspace, delete, remove command).
+- `'Moved'`: content was relocated (drag and drop, reorder).
+- `'Replaced'`: content was swapped (find and replace, transform).
+- `'Update'`: attributes or formatting changed without a structural change (heading level, text color).
+- `'Unknown'`: the transaction is too complex to categorize; inspect `affectedNodes`.
+
+`affectedNodes` holds the editor nodes touched by the transaction: new nodes and their ancestors for `'Insertion'`, the nodes that existed before for `'Deletion'`, the relocated nodes for `'Moved'`, old and new nodes for `'Replaced'`, and the mutated nodes for `'Update'`.
+
+### UpdatedToolbarStatusEventArgs
+
+Arguments of `toolbarSettings.updatedToolbarStatus`: `activeMarks`, `blockFormats`, `styles` (snapshots at the current selection).
+
+### Toolbar itemClicked arguments
+
+`item?` (normalized item: `id`, `source`, `controlType`, `command?`, `toolbarItem`, `shortcut?`, `value?`) and `event?` (the originating DOM event).
+
+### Dialog and popup event arguments
+
+`beforeDialogOpen`, `beforeDialogClose`, `beforePopupOpen` and `beforePopupClose` arguments each add a `source` string (for example `'Link'`, `'Image'`, `'Table'`) naming the editor feature, so one handler can branch on `args.source`. Each also has `cancel`; the close variants add `closedBy`, `isInteracted`, `preventFocus`, `event`, `container`, `element` and `target`.
+
+### DialogType
+
+The dialog types the editor uses: `InsertImage`, `InsertAudio`, `InsertVideo`, `InsertLink` and `InsertTable`.

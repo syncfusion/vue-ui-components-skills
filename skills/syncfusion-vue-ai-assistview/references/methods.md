@@ -13,7 +13,7 @@
 
 The AI AssistView component provides three essential methods for programmatic control:
 
-1. **addPromptResponse** - Add responses to user prompts (optionally with telemetry data)
+1. **addPromptResponse** - Add responses to user prompts (optionally with usage, timing, sources and reasoning details)
 2. **executePrompt** - Programmatically trigger a prompt
 3. **scrollToBottom** - Scroll the view to show the latest message
 
@@ -29,7 +29,7 @@ Adds a response to the last prompt or appends a new prompt-response data in the 
 addPromptResponse(
   outputResponse: string | Object,
   isFinalUpdate?: boolean,
-  telemetryData?: TelemetryData
+  details?: ResponseDetails
 ): void
 ```
 
@@ -39,7 +39,7 @@ addPromptResponse(
 |-----------|------|----------|-------------|
 | `outputResponse` | `string` \| `Object` | No | The response to be added. Can be a string representing the response or an object containing both the prompt and the response. |
 | `isFinalUpdate` | `boolean` | Yes | Indicates whether this response is the final one, to hide the stop response button. |
-| `telemetryData` | `TelemetryData` | Yes | Model and token usage data merged into the telemetry report. Only applies when `telemetrySettings.enable` is `true`. See [telemetry.md](./telemetry.md) for details. |
+| `details` | `ResponseDetails` | Yes | Optional `reasoning`, `reasoningDurationMs`, `sources`, `suggestions`, `usage` and `timing`. Usage and timing are shown under the response when `showResponseMetrics` is `true`. See [telemetry.md](./telemetry.md) for details. |
 
 ### Behavior
 
@@ -52,9 +52,9 @@ addPromptResponse(
 - Can append a new prompt-response pair to the conversation
 - Object structure: `{ prompt: string, response: string }`
 
-**When `telemetryData` is supplied:**
-- Merges the supplied model/token values into the telemetry report for the current turn
-- Custom `customAttributes` are surfaced as their own rows in the tooltip
+**When `details` is supplied:**
+- `usage` and `timing` feed the response metrics shown under the response
+- `sources` feed citations and `reasoning` feeds the reasoning summary
 
 ### Basic Usage
 
@@ -151,24 +151,22 @@ const onPromptRequest = async (args) => {
 };
 ```
 
-### Passing Telemetry Data
+### Passing Usage and Timing
 
-When telemetry is enabled, you can pass the third `telemetryData` argument to merge model/token values into the report.
+Pass the third `details` argument to show response duration and token usage (`showResponseMetrics`).
 
 ```javascript
 const onPromptRequest = async (args) => {
   const response = await fetchAIResponse(args.prompt);
 
   aiassist.value.addPromptResponse(response, true, {
-    model: 'gpt-4o',
-    inputTokens: 128,
-    outputTokens: 512,
-    customAttributes: { region: 'us-east-1', tenant: 'acme' }
+    usage: { inputTokens: 128, outputTokens: 512 },
+    timing: { durationMs: 1800 }
   });
 };
 ```
 
-> See [telemetry.md](./telemetry.md) for the full `TelemetryData` shape, `metrics` filtering, and the `beforeReport` event.
+> See [telemetry.md](./telemetry.md) for the full `usage` and `timing` fields.
 
 ### Adding Multiple Responses
 

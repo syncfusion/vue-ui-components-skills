@@ -7,6 +7,7 @@ Render baseline bars to compare planned vs actual dates. Baselines are optional 
 - [Baseline Milestone](#baseline-milestone)
 - [Baseline Color Customization](#baseline-color-customization)
 - [Baseline Template (Custom Rendering)](#baseline-template-custom-rendering)
+- [Multiple Baselines](#multiple-baselines)
 
 ## Baseline Configuration
 
@@ -283,3 +284,38 @@ export default {
 | `taskData` | `props.taskData` | Full task data object (access custom fields like `BaselineStartDate1`) |
 
 > **Tip:** Always return an empty string for parent tasks (`hasChildRecords: true`) to avoid rendering baseline elements on summary rows.
+
+## Multiple Baselines
+
+The primary baseline plus five additional baselines are available. Map the indexes 1–5:
+
+```js
+const taskFields = {
+  baselineStartDate: 'BaselineStartDate',
+  baselineEndDate: 'BaselineEndDate',
+  baselineDuration: 'BaselineDuration',
+  baselineStartDate1: 'BaselineStartDate1',
+  baselineEndDate1: 'BaselineEndDate1',
+  baselineDuration1: 'BaselineDuration1',
+  baselineStartDate5: 'BaselineStartDate5',
+  baselineEndDate5: 'BaselineEndDate5',
+  baselineDuration5: 'BaselineDuration5'
+};
+```
+
+Set/replace a baseline from the current task schedule:
+
+```js
+gantt.setBaseline(0); // primary baseline
+gantt.setBaseline(3); // third additional baseline (indexes 1–5)
+```
+
+Show/hide a baseline and clear its stored data:
+
+```js
+gantt.showBaseline('baseline0', true);
+gantt.showBaseline('baseline5', false);
+gantt.clearBaseline('baseline3');
+```
+
+`setBaseline(index)` accepts `0`–`5`. `showBaseline`/`clearBaseline` accept names `baseline0`–`baseline5`. Baseline bars do not change the current schedule or calendar. Use `renderBaseline: true` to display default bars and `baselineTemplate` for custom layouts or multiple synchronized bars.

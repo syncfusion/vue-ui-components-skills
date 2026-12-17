@@ -613,7 +613,7 @@ export default {
 
 - **Shown** as soon as a prompt is submitted and `addPromptResponse` (or `executePrompt`) has not yet been called.
 - **Hidden** the moment a response is added via `addPromptResponse(response, true)`.
-- **Hidden** if the turn is canceled through `cancelPrompt()`, `failPrompt()`, or the `Stop responding` button.
+- **Hidden** if the turn is canceled through `failResponse()`, `stopResponse()`, or the `Stop responding` button.
 
 > Streamed responses that call `addPromptResponse(response, false)` keep the animation visible until the final `addPromptResponse(response, true)` is invoked. See [streaming-responses.md](./streaming-responses.md) for the full streaming pattern.
 
